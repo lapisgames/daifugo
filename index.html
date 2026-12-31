@@ -1,0 +1,4674 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HYPER DAIFUGO（ハイパー大富豪）</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-top: #1a103c;
+            --bg-mid: #0b1120;
+            --bg-bot: #020617;
+            --card-bg: rgba(15, 23, 42, 0.94);
+            --card-border: rgba(71, 85, 105, 0.82);
+            --sub-bg: rgba(2, 6, 23, 0.82);
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --felt-top: #0f5132;
+            --felt-mid: #0a3622;
+            --felt-bot: #052014;
+            --gold: #fde047;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background-color: #0b1120;
+            background-image: radial-gradient(circle at top, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+            line-height: 1.45;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 12px 24px;
+            position: relative;
+        }
+
+        .hidden {
+            display: none !important;
+            pointer-events: none !important;
+        }
+
+        button, input, a {
+            font-family: inherit;
+            outline: none;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            touch-action: manipulation;
+            transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        button:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        /* ヘッダー */
+        .app-header {
+            width: 100%;
+            max-width: 560px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 20;
+        }
+
+        .header-top-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .brand-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #fde047 0%, #c84b31 50%, #3b6998 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(200, 75, 49, 0.38);
+            border: 1px solid rgba(253, 224, 71, 0.75);
+            flex-shrink: 0;
+            font-size: 16px;
+            font-weight: 900;
+            color: #0f172a;
+        }
+
+        .brand-title {
+            font-size: 16px;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            color: #fde047;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.15;
+        }
+
+        .brand-sub {
+            font-size: 10px;
+            color: var(--text-sub);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-top-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .pill-btn {
+            background: rgba(30, 41, 59, 0.94);
+            border: 1px solid #475569;
+            color: #fde047;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+
+        .leave-mini-btn {
+            background: rgba(136, 19, 55, 0.94);
+            border: 1px solid rgba(244, 63, 94, 0.65);
+            color: #ffe4e6;
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .header-sub-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(71, 85, 105, 0.72);
+            border-radius: 12px;
+            padding: 6px 10px;
+        }
+
+        .conn-badge {
+            font-size: 11px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            flex-shrink: 0;
+        }
+        .status-dot.amber { background: #f59e0b; }
+        .status-dot.rose { background: #f43f5e; }
+        .status-dot.indigo { background: #818cf8; }
+
+        .room-copy-trigger {
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #475569;
+            padding: 4px 10px;
+            border-radius: 999px;
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .room-id-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            color: #34d399;
+            font-weight: 900;
+            letter-spacing: 0.06em;
+        }
+
+        /* メインラッパー */
+        .main-wrap {
+            width: 100%;
+            max-width: 560px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 15;
+        }
+
+        .card-panel {
+            width: 100%;
+            max-width: 440px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+            position: relative;
+            z-index: 16;
+        }
+
+        .sub-box {
+            background: var(--sub-bg);
+            border: 1px solid rgba(51, 65, 85, 0.85);
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .rule-summary-box {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(253, 224, 71, 0.35);
+            border-radius: 11px;
+            padding: 8px 10px;
+            font-size: 11px;
+            color: #e2e8f0;
+            text-align: center;
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+
+        .rule-summary-box b {
+            color: #fde047;
+        }
+
+        /* ルール ON/OFF トグル（ロビー・待機画面共通） */
+        .rule-toggle-row {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(71, 85, 105, 0.85);
+            border-radius: 12px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .rule-toggle-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: #e2e8f0;
+            text-align: left;
+            line-height: 1.25;
+        }
+        .rule-toggle-label span {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .seg-toggle {
+            display: inline-flex;
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            padding: 2px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .seg-btn {
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 900;
+            background: transparent;
+            color: #94a3b8;
+            white-space: nowrap;
+        }
+        .seg-btn.active {
+            background: linear-gradient(90deg, #059669 0%, #0284c7 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45);
+        }
+        .seg-btn.active.off {
+            background: #475569;
+            color: #f8fafc;
+            box-shadow: none;
+        }
+
+        .readonly-rule-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 900;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+            flex-shrink: 0;
+        }
+        .readonly-rule-badge.off {
+            background: rgba(51, 65, 85, 0.65);
+            border-color: #475569;
+            color: #cbd5e1;
+        }
+
+        .lobby-header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .lobby-title {
+            font-size: 18px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+
+        .field-group {
+            margin-bottom: 12px;
+        }
+
+        .field-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 800;
+            color: #cbd5e1;
+            margin-bottom: 5px;
+        }
+
+        .text-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid #475569;
+            border-radius: 11px;
+            padding: 10px 12px;
+            font-size: 14px;
+            color: #ffffff;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .text-input:focus { border-color: #38bdf8; }
+
+        .room-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .room-code-input {
+            flex: 1;
+            min-width: 0;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid #475569;
+            border-radius: 11px;
+            padding: 10px 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 17px;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            text-align: center;
+            text-transform: uppercase;
+            color: #ffffff;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .btn-primary {
+            width: 100%;
+            background: linear-gradient(90deg, #059669 0%, #0284c7 100%);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 900;
+            padding: 12px 16px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-ai-start {
+            width: 100%;
+            background: linear-gradient(90deg, #4f46e5 0%, #9333ea 55%, #db2777 100%);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 900;
+            padding: 12px 16px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(147, 51, 234, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-review-open {
+            width: 100%;
+            background: linear-gradient(90deg, #ca8a04 0%, #ea580c 50%, #e11d48 100%);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 900;
+            padding: 11px 14px;
+            border-radius: 12px;
+            box-shadow: 0 6px 18px rgba(234, 88, 12, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .btn-sky {
+            background: #0284c7;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 800;
+            padding: 10px 16px;
+            border-radius: 11px;
+            white-space: nowrap;
+        }
+
+        .divider-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 12px 0;
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .divider-line::before, .divider-line::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: #334155;
+        }
+
+        .btn-secondary {
+            width: 100%;
+            background: rgba(51, 65, 85, 0.92);
+            border: 1px solid #475569;
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 800;
+            padding: 12px 14px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        /* 待機画面 */
+        .waiting-card { text-align: center; }
+
+        .wait-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #6ee7b7;
+            font-size: 11px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .big-room-id {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            color: #ffffff;
+            margin: 4px 0 12px;
+            user-select: all;
+            -webkit-user-select: all;
+        }
+
+        .copy-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .sns-share-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .btn-copy-main {
+            background: #059669;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 11px 10px;
+            border-radius: 12px;
+        }
+
+        .btn-copy-sub {
+            background: #334155;
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 11px 10px;
+            border-radius: 12px;
+        }
+
+        .btn-invite-sns {
+            width: 100%;
+            background: linear-gradient(90deg, #06c755 0%, #0ea5e9 50%, #6366f1 100%);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 900;
+            padding: 12px 14px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 8px 22px rgba(14, 165, 233, 0.38);
+        }
+
+        .sns-direct-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .sns-app-btn {
+            padding: 11px 6px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 900;
+            color: #ffffff;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .sns-app-btn.line { background: #06c755; }
+        .sns-app-btn.x { background: #090d16; border: 1px solid #475569; }
+
+        .seat-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+        }
+        .seat-row + .seat-row { border-top: 1px solid #1e293b; }
+
+        .seat-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .seat-badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: #1e293b;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+        .seat-badge.ready {
+            background: rgba(16, 185, 129, 0.24);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #6ee7b7;
+        }
+        .seat-badge.joined {
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fcd34d;
+        }
+
+        .wait-name-edit-box {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .wait-name-input {
+            flex: 1;
+            min-width: 0;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid #475569;
+            border-radius: 9px;
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .btn-wait-name-edit {
+            background: #0284c7;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 8px 12px;
+            border-radius: 9px;
+            white-space: nowrap;
+        }
+
+        .btn-ready-toggle {
+            width: 100%;
+            background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 900;
+            padding: 13px 16px;
+            border-radius: 13px;
+            box-shadow: 0 8px 22px rgba(16, 185, 129, 0.38);
+            margin-bottom: 8px;
+        }
+        .btn-ready-toggle.is-ready {
+            background: rgba(30, 41, 59, 0.96);
+            border: 1.5px solid #10b981;
+            color: #6ee7b7;
+            box-shadow: none;
+        }
+
+        /* =========================================================
+           ゲーム画面（100dvh / スクロールなしの完全1画面構成）
+           ========================================================= */
+        body.in-game-mode {
+            padding: 4px 8px 5px;
+            height: 100vh;
+            height: 100svh;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        body.in-game-mode .app-header {
+            padding: 2px 0;
+            gap: 3px;
+            margin-bottom: 3px;
+            flex-shrink: 0;
+        }
+        body.in-game-mode .brand-logo { width: 26px; height: 26px; font-size: 13px; border-radius: 7px; }
+        body.in-game-mode .brand-title { font-size: 13px; }
+        body.in-game-mode .brand-sub { font-size: 9px; }
+        body.in-game-mode .pill-btn,
+        body.in-game-mode .leave-mini-btn {
+            padding: 5px 11px;
+            font-size: 11px;
+        }
+        body.in-game-mode .header-sub-row { padding: 3px 8px; border-radius: 8px; }
+
+        body.in-game-mode .main-wrap {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            max-width: 560px;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        .game-wrap {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 3px;
+            overflow: hidden;
+        }
+
+        /* 対戦相手バー & 自分バー（共通デザイン） */
+        .opp-bar, .my-bar {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1.5px solid #334155;
+            border-radius: 11px;
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            flex-shrink: 0;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .opp-bar.active-turn {
+            border-color: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+        }
+        .my-bar.active-turn {
+            border-color: #10b981;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.42);
+        }
+
+        .opp-info, .my-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .opp-avatar, .my-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        .opp-avatar {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+        }
+        .my-avatar {
+            background: linear-gradient(135deg, #059669, #0284c7);
+        }
+
+        .opp-name, .my-name {
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 170px;
+            line-height: 1.15;
+        }
+
+        .opp-status-text, .my-status-text {
+            font-size: 9.5px;
+            color: #94a3b8;
+            font-weight: 700;
+            line-height: 1.15;
+        }
+        .my-bar.active-turn .my-status-text {
+            color: #6ee7b7;
+        }
+
+        .card-count-pill {
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid #475569;
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 11px;
+            font-weight: 900;
+            color: #fde047;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* 場の状態バー（2段構成：1段目=状態チップ / 2段目=強さ順表示） */
+        .rule-status-bar {
+            width: 100%;
+            background: rgba(2, 6, 23, 0.92);
+            border: 1px solid #334155;
+            border-radius: 9px;
+            padding: 4px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            flex-shrink: 0;
+            font-size: 9.5px;
+            font-weight: 800;
+        }
+
+        .status-chips {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            width: 100%;
+            flex-wrap: nowrap;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .state-chip {
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            white-space: nowrap;
+            font-size: 9.5px;
+        }
+        .state-chip.rev-active {
+            background: rgba(225, 29, 72, 0.28);
+            border-color: #fb7185;
+            color: #ffe4e6;
+            box-shadow: 0 0 8px rgba(244, 63, 94, 0.45);
+        }
+        .state-chip.bind-active {
+            background: rgba(245, 158, 11, 0.25);
+            border-color: #fbbf24;
+            color: #fef08a;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+        }
+        .state-chip.stairs-on {
+            background: rgba(14, 165, 233, 0.2);
+            border-color: rgba(56, 189, 248, 0.55);
+            color: #7dd3fc;
+        }
+        .state-chip.half-bind-on {
+            background: rgba(168, 85, 247, 0.24);
+            border-color: rgba(192, 132, 252, 0.65);
+            color: #e9d5ff;
+        }
+
+        /* カードの現在の強さ順テキストのサイズ拡大（見切れ・省略・折り返しなし） */
+        .strength-indicator {
+            width: 100%;
+            text-align: center;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: clamp(10.5px, 2.75vw, 13px);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+            color: #7dd3fc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: clip;
+            flex-shrink: 0;
+        }
+        .strength-indicator.rev {
+            color: #fda4af;
+        }
+
+        /* =========================================================
+           AI勝率予想バー＆直前の手の評価バッジ
+           ========================================================= */
+        .ai-eval-bar {
+            width: 100%;
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 3px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .ai-eval-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 900;
+            line-height: 1.1;
+        }
+
+        .eval-pct-me {
+            color: #34d399;
+            white-space: nowrap;
+        }
+        .eval-pct-opp {
+            color: #fb7185;
+            white-space: nowrap;
+        }
+
+        .eval-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            background: rgba(51, 65, 85, 0.72);
+            border: 1px solid #475569;
+            color: #e2e8f0;
+        }
+        .eval-pill.best,
+        .eval-pill.good,
+        .eval-pill.win {
+            background: rgba(253, 224, 71, 0.16);
+            border-color: #fde047;
+            color: #fde047;
+            box-shadow: 0 0 8px rgba(253, 224, 71, 0.28);
+        }
+        .eval-pill.ok {
+            background: rgba(51, 65, 85, 0.75);
+            border-color: #64748b;
+            color: #cbd5e1;
+        }
+        .eval-pill.inaccuracy,
+        .eval-pill.blunder {
+            background: rgba(244, 63, 94, 0.18);
+            border-color: #fb7185;
+            color: #fda4af;
+            box-shadow: 0 0 8px rgba(244, 63, 94, 0.28);
+        }
+
+        .eval-gauge-track {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+            overflow: hidden;
+            display: flex;
+            border: 1px solid rgba(15, 23, 42, 0.9);
+        }
+
+        .eval-gauge-me {
+            height: 100%;
+            background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+            transition: width 0.45s ease;
+        }
+
+        /* =========================================================
+           中央フィールド：上＝履歴エリア / 下＝現在の場
+           【修正事項1】justify-content を flex-start に変更して隙間解消
+           ========================================================= */
+        .center-field-stack {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 3px;
+            overflow: hidden;
+        }
+
+        /* 出たカード履歴エリア（サイズ・高さは変更せずそのまま維持） */
+        .history-area {
+            width: 100%;
+            flex: 0 0 88px;
+            min-height: 84px;
+            background: rgba(2, 6, 23, 0.76);
+            border: 1px solid rgba(71, 85, 105, 0.65);
+            border-radius: 11px;
+            padding: 5px 7px 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            overflow: hidden;
+        }
+
+        .history-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 9px;
+            font-weight: 800;
+            color: #94a3b8;
+            flex-shrink: 0;
+            line-height: 1.15;
+        }
+        .history-header-title {
+            color: #cbd5e1;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .history-header-hint {
+            font-size: 8.5px;
+            color: #64748b;
+        }
+
+        .history-scroll-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            flex: 1;
+            min-height: 0;
+            padding: 6px 2px 4px;
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+        .history-scroll-row::-webkit-scrollbar {
+            height: 3px;
+        }
+        .history-scroll-row::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 999px;
+        }
+        .history-scroll-row::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.45);
+            border-radius: 999px;
+        }
+
+        .history-empty-msg {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: rgba(148, 163, 184, 0.65);
+            white-space: nowrap;
+        }
+
+        .history-play-group {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1.5px solid rgba(51, 65, 85, 0.8);
+            border-radius: 8px;
+            padding: 3px;
+        }
+        .history-play-group.is-me {
+            border-color: rgba(16, 185, 129, 0.82);
+            background: rgba(6, 78, 59, 0.25);
+        }
+        .history-play-group.is-opp {
+            border-color: rgba(56, 189, 248, 0.78);
+            background: rgba(12, 74, 110, 0.22);
+        }
+
+        .history-actor-badge {
+            font-size: 8px;
+            font-weight: 900;
+            line-height: 1.25;
+            padding: 2px 6px;
+            border-radius: 999px;
+            color: #ffffff;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+        .history-play-group.is-me .history-actor-badge {
+            background: #059669;
+        }
+        .history-play-group.is-opp .history-actor-badge {
+            background: #0284c7;
+        }
+
+        .history-cards-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .history-card {
+            width: 28px;
+            height: 36px;
+            font-size: 10.5px;
+            border-radius: 5px;
+            border-width: 1px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+            flex-shrink: 0;
+        }
+        .history-card .card-rank {
+            font-size: 9.5px;
+            font-weight: 900;
+            letter-spacing: -0.04em;
+        }
+        .history-card .card-suit {
+            font-size: 10px;
+            margin-top: 1px;
+        }
+        .history-card.joker .card-rank {
+            font-size: 7.5px;
+        }
+
+        .history-clear-divider {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            height: 46px;
+            padding: 0 3px 0 5px;
+            border-left: 1.5px dashed rgba(253, 224, 71, 0.55);
+            margin: 0 2px;
+        }
+        .history-clear-label {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            font-size: 8px;
+            font-weight: 900;
+            color: #fde047;
+            letter-spacing: 0.04em;
+            line-height: 1;
+            opacity: 0.9;
+        }
+
+        /* 【修正事項2】現在の場：max-height 制限を解除して縦に大きく広がるように調整 */
+        .table-area {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 70px;
+            max-height: none;
+            background: radial-gradient(circle at center, var(--felt-top) 0%, var(--felt-mid) 65%, var(--felt-bot) 100%);
+            border: 2px solid #b45309;
+            border-radius: 13px;
+            box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 4px 8px;
+            overflow: hidden;
+        }
+
+        .table-turn-pill {
+            position: absolute;
+            top: 4px;
+            left: 7px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 9px;
+            font-weight: 900;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid #475569;
+            color: #e2e8f0;
+        }
+        .table-turn-pill.my-turn {
+            background: rgba(6, 78, 59, 0.95);
+            border-color: #34d399;
+            color: #a7f3d0;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+        }
+
+        .table-last-actor {
+            position: absolute;
+            top: 4px;
+            right: 7px;
+            font-size: 9px;
+            font-weight: 800;
+            color: #fde68a;
+            background: rgba(2, 6, 23, 0.68);
+            padding: 1px 7px;
+            border-radius: 999px;
+        }
+
+        .table-cards-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 8px;
+            min-height: 50px;
+        }
+
+        .table-empty-msg {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: rgba(226, 232, 240, 0.72);
+            text-align: center;
+        }
+
+        .table-effect-flash {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.65) 0%, transparent 72%);
+            opacity: 0;
+            z-index: 5;
+        }
+        .table-effect-flash.active {
+            animation: tableFlashAnim 0.6s ease-out forwards;
+        }
+        .table-effect-flash.rev.active {
+            background: radial-gradient(circle, rgba(244, 63, 94, 0.72) 0%, transparent 72%);
+        }
+
+        /* トランプカードデザイン */
+        .playing-card {
+            background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+            border: 1.5px solid #cbd5e1;
+            border-radius: 7px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+            color: #0f172a;
+            font-weight: 900;
+            line-height: 1;
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+        }
+
+        .playing-card.red { color: #dc2626; }
+        .playing-card.black { color: #0f172a; }
+        .playing-card.joker {
+            background: linear-gradient(135deg, #4f46e5 0%, #9333ea 52%, #db2777 100%);
+            color: #fde047;
+            border-color: #fde047;
+        }
+
+        .table-card {
+            width: 36px;
+            height: 49px;
+            font-size: 13px;
+        }
+        .table-card .card-suit { font-size: 12px; margin-top: 2px; }
+
+        /* 手札エリア（高さ固定：3行分の高さを常に維持してガタつき防止） */
+        .hand-section {
+            width: 100%;
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 2px;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        /* ガイドメッセージ欄（2行表示対応＆高さ固定でガタつき防止） */
+        .hand-info-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #cbd5e1;
+            padding: 1px 2px 0;
+            flex-shrink: 0;
+        }
+
+        #my-hand-label {
+            white-space: nowrap;
+            flex-shrink: 0;
+            line-height: 1.25;
+        }
+
+        #selection-hint-label {
+            color: #fde047;
+            text-align: right;
+            white-space: normal;
+            line-height: 1.25;
+            min-height: 2.3em;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .hand-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 4px 3px;
+            padding: 5px 2px 2px;
+            align-content: end;
+            position: relative;
+            height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+            min-height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+            max-height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+        }
+
+        @media (max-width: 360px) {
+            .hand-grid {
+                grid-template-columns: repeat(9, 1fr);
+                gap: 4px 2px;
+                height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+                min-height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+                max-height: calc(clamp(38px, 5.2dvh, 47px) * 3 + 4px * 2 + 7px);
+            }
+        }
+
+        .hand-card {
+            width: 100%;
+            height: clamp(38px, 5.2dvh, 47px);
+            padding: 2px 1px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .hand-card .card-rank {
+            font-size: clamp(12px, 3.4vw, 14.5px);
+            font-weight: 900;
+            letter-spacing: -0.04em;
+        }
+        .hand-card .card-suit {
+            font-size: clamp(10.5px, 2.9vw, 12.5px);
+            margin-top: 1px;
+        }
+        .hand-card.joker .card-rank {
+            font-size: clamp(9px, 2.5vw, 11px);
+            letter-spacing: -0.02em;
+        }
+
+        .card-fx-badge {
+            position: absolute;
+            top: -5px;
+            right: -3px;
+            font-size: 7.5px;
+            font-weight: 900;
+            padding: 1px 3px;
+            border-radius: 4px;
+            line-height: 1.1;
+            color: #0f172a;
+            background: #fde047;
+            border: 1px solid #0f172a;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .card-fx-badge.eight { background: #38bdf8; color: #020617; }
+        .card-fx-badge.jkr { background: #fde047; color: #0f172a; }
+
+        .hand-card.playable {
+            box-shadow: 0 0 0 1.5px rgba(52, 211, 153, 0.9), 0 0 8px rgba(52, 211, 153, 0.45);
+        }
+        .hand-card.dimmed {
+            opacity: 0.34;
+            filter: grayscale(0.45);
+            box-shadow: none;
+        }
+
+        .hand-card.selected {
+            transform: translateY(-7px) scale(1.06);
+            border: 2px solid #fde047 !important;
+            box-shadow: 0 0 14px rgba(253, 224, 71, 0.95), 0 6px 10px rgba(0, 0, 0, 0.65) !important;
+            opacity: 1 !important;
+            filter: none !important;
+            z-index: 10;
+        }
+
+        /* 【修正事項4】2ステップ操作ボタン（決定・パス・解除）の高さ拡大と上下の余白確保 */
+        .play-actions-row {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1.35fr 1fr 0.85fr;
+            gap: 6px;
+            margin: 7px 0;
+            flex-shrink: 0;
+        }
+
+        .btn-play-cards {
+            background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 900;
+            padding: 13px 8px;
+            min-height: 44px;
+            border-radius: 11px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.38);
+        }
+        .btn-pass-turn {
+            background: linear-gradient(90deg, #d97706 0%, #b45309 100%);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 900;
+            padding: 13px 8px;
+            min-height: 44px;
+            border-radius: 11px;
+        }
+        .btn-clear-sel {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 13px 8px;
+            min-height: 44px;
+            border-radius: 11px;
+        }
+
+        /* 【修正事項3】選択式クイックチャットバー & 吹き出し演出（タップしやすく拡大） */
+        .chat-scroll-bar {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            overflow-x: auto;
+            padding: 5px 2px;
+            margin: 2px 0;
+            flex-shrink: 0;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .chat-scroll-bar::-webkit-scrollbar { display: none; }
+
+        .quick-msg-btn {
+            flex-shrink: 0;
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 7px 13px;
+            min-height: 32px;
+            border-radius: 999px;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .quick-msg-btn.angry {
+            background: rgba(136, 19, 55, 0.88);
+            border-color: rgba(244, 63, 94, 0.72);
+            color: #fecdd3;
+        }
+        .quick-msg-btn.hurry {
+            background: rgba(120, 53, 15, 0.88);
+            border-color: rgba(245, 158, 11, 0.72);
+            color: #fde68a;
+        }
+
+        .chat-bubble {
+            position: absolute;
+            z-index: 30;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 900;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+            white-space: nowrap;
+            pointer-events: none;
+            animation: bubblePop 2.6s ease forwards;
+        }
+        .chat-bubble.top {
+            bottom: -30px;
+            left: 10px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 2px solid #f59e0b;
+            border-radius: 2px 12px 12px 12px;
+        }
+        .chat-bubble.bottom {
+            top: -32px;
+            right: 10px;
+            background: #10b981;
+            color: #ffffff;
+            border: 2px solid #fde047;
+            border-radius: 12px 12px 2px 12px;
+        }
+
+        .action-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .action-btn {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #34d399;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 5px 6px;
+            border-radius: 9px;
+            text-align: center;
+        }
+        .action-btn.guide-off { color: #94a3b8; }
+        .action-btn.amber {
+            background: rgba(120, 53, 15, 0.68);
+            border-color: rgba(217, 119, 6, 0.68);
+            color: #fcd34d;
+        }
+        .action-btn.rose {
+            background: rgba(136, 19, 55, 0.78);
+            border-color: rgba(225, 29, 72, 0.68);
+            color: #fda4af;
+        }
+        .action-btn.result-reopen {
+            background: linear-gradient(90deg, rgba(5, 150, 105, 0.9), rgba(2, 132, 199, 0.9));
+            border-color: #fde047;
+            color: #ffffff;
+        }
+
+        /* モーダル */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            background: rgba(2, 6, 23, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        .modal-box {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 18px;
+            max-width: 350px;
+            width: 100%;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .modal-btn-row > button {
+            flex: 1;
+            padding: 11px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .result-frame {
+            padding: 2px;
+            border-radius: 18px;
+            max-width: 370px;
+            width: 100%;
+            background: linear-gradient(135deg, #10b981, #fde047, #38bdf8);
+        }
+        .result-frame.defeat {
+            background: linear-gradient(180deg, #f43f5e, #334155);
+        }
+        .result-inner {
+            background: #0b1120;
+            border-radius: 16px;
+            padding: 18px 16px;
+            text-align: center;
+        }
+
+        .score-compare-box {
+            background: rgba(2, 6, 23, 0.92);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            margin: 12px 0;
+        }
+
+        .result-outcome-pill {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 900;
+        }
+        .result-outcome-pill.win { background: rgba(250, 204, 21, 0.22); border: 1px solid #fde047; color: #fde047; }
+        .result-outcome-pill.lose { background: rgba(51, 65, 85, 0.65); border: 1px solid #475569; color: #94a3b8; }
+
+        /* =========================================================
+           AI対局振り返り解説モーダル（#reviewModal）
+           ========================================================= */
+        .review-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 70;
+            background: rgba(2, 6, 23, 0.94);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 10px 20px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .review-container {
+            width: 100%;
+            max-width: 520px;
+            background: #0b1120;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.85);
+        }
+
+        .review-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 10px;
+        }
+
+        .review-title {
+            font-size: 15px;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .btn-back-result {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 6px 11px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .review-card {
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .review-section-label {
+            font-size: 11px;
+            font-weight: 900;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .review-chart-wrap {
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .review-chart-svg {
+            width: 100%;
+            height: 150px;
+            display: block;
+            touch-action: manipulation;
+        }
+
+        .review-step-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .step-btn {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #f8fafc;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 6px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .step-counter {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .review-detail-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+
+        .review-actor-tag {
+            font-size: 11px;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 999px;
+            color: #ffffff;
+        }
+        .review-actor-tag.me { background: #059669; }
+        .review-actor-tag.opp { background: #0284c7; }
+
+        .review-move-text {
+            font-size: 13px;
+            font-weight: 900;
+            color: #f8fafc;
+            margin-bottom: 4px;
+        }
+
+        .review-rate-row {
+            font-size: 11px;
+            font-weight: 800;
+            color: #94a3b8;
+            margin-bottom: 6px;
+        }
+        .review-rate-row b {
+            color: #38bdf8;
+        }
+
+        .review-reason-box {
+            background: rgba(15, 23, 42, 0.9);
+            border-left: 3px solid #38bdf8;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #e2e8f0;
+            line-height: 1.5;
+        }
+
+        .review-alt-box {
+            margin-top: 6px;
+            background: rgba(253, 224, 71, 0.08);
+            border: 1px dashed rgba(253, 224, 71, 0.45);
+            border-radius: 8px;
+            padding: 6px 9px;
+            font-size: 11px;
+            color: #fde68a;
+            font-weight: 700;
+        }
+
+        .mistake-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .mistake-item {
+            width: 100%;
+            text-align: left;
+            background: rgba(136, 19, 55, 0.25);
+            border: 1px solid rgba(244, 63, 94, 0.5);
+            border-radius: 9px;
+            padding: 8px 10px;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .mistake-item:hover {
+            background: rgba(136, 19, 55, 0.42);
+        }
+
+        .mistake-item-left {
+            min-width: 0;
+            flex: 1;
+        }
+        .mistake-item-title {
+            font-size: 11.5px;
+            font-weight: 900;
+            color: #fda4af;
+        }
+        .mistake-item-desc {
+            font-size: 10.5px;
+            color: #cbd5e1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mistake-empty {
+            text-align: center;
+            font-size: 12px;
+            font-weight: 800;
+            color: #6ee7b7;
+            padding: 12px 6px;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 90;
+            width: 92%;
+            max-width: 390px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .toast-item {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #ffffff;
+            padding: 9px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 800;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+            text-align: center;
+        }
+        .toast-item.success { background: #064e3b; border-color: #10b981; color: #d1fae5; }
+        .toast-item.warning { background: #78350f; border-color: #f59e0b; color: #fef3c7; }
+        .toast-item.error { background: #881337; border-color: #f43f5e; color: #ffe4e6; }
+
+        .app-footer {
+            width: 100%;
+            max-width: 560px;
+            text-align: center;
+            margin-top: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+        }
+        body.in-game-mode .app-footer { display: none; }
+
+        @keyframes bubblePop {
+            0% { transform: scale(0.7); opacity: 0; }
+            12% { transform: scale(1.05); opacity: 1; }
+            85% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0; }
+        }
+        @keyframes tableFlashAnim {
+            0% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body id="app-body">
+
+    <header class="app-header">
+        <div class="header-top-row">
+            <div class="brand-wrap">
+                <div class="brand-logo">♠</div>
+                <div style="min-width:0;">
+                    <div class="brand-title">HYPER DAIFUGO</div>
+                    <div class="brand-sub">1vs1 オンライン大富豪（大貧民）</div>
+                </div>
+            </div>
+
+            <div class="header-top-controls">
+                <button id="btn-toggle-sound" type="button" class="pill-btn" title="効果音 ON/OFF">
+                    <span id="sound-icon">🔊</span>
+                    <span id="sound-label">音ON</span>
+                </button>
+                <button id="btn-leave-room" type="button" class="leave-mini-btn hidden">退出</button>
+            </div>
+        </div>
+
+        <div id="header-sub-bar" class="header-sub-row hidden">
+            <div id="conn-status-badge" class="conn-badge">
+                <span id="conn-status-dot" class="status-dot"></span>
+                <span id="conn-status-text">接続待ち</span>
+            </div>
+
+            <button id="btn-header-copy-room" type="button" class="room-copy-trigger" title="招待リンクをコピー">
+                <span>ID:</span>
+                <span id="header-room-id" class="room-id-mono">--------</span>
+                <span>📋</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="main-wrap">
+
+        <!-- ロビー画面 -->
+        <section id="screenLobby" class="card-panel">
+            <div class="lobby-header">
+                <h1 class="lobby-title">友達とリアルタイム大富豪</h1>
+            </div>
+
+            <div class="rule-summary-box">
+                🃏 <b>54枚</b>を27枚ずつ配布｜🔄 <b>革命</b>(4枚以上) / ✂ <b>8切り</b>(流し)<br>
+                🔒 <b>しばり</b>(同マーク組) / ⚠️ <b>反則上がり</b>(JKR・2・8)
+            </div>
+
+            <!-- 階段 ON/OFF 選択（ロビー） -->
+            <div class="rule-toggle-row">
+                <div class="rule-toggle-label">
+                    📶 階段ルール
+                    <span>同じマークの連番3枚以上</span>
+                </div>
+                <div class="seg-toggle" role="group" aria-label="階段ルール設定">
+                    <button id="btn-lobby-stairs-on" type="button" class="seg-btn">ON</button>
+                    <button id="btn-lobby-stairs-off" type="button" class="seg-btn active off">OFF</button>
+                </div>
+            </div>
+
+            <!-- 片縛り ON/OFF 選択（ロビー） -->
+            <div class="rule-toggle-row" style="margin-bottom:12px;">
+                <div class="rule-toggle-label">
+                    🔒 片縛りルール
+                    <span>1枚でも同マーク一致でそのマークを縛る</span>
+                </div>
+                <div class="seg-toggle" role="group" aria-label="片縛りルール設定">
+                    <button id="btn-lobby-half-bind-on" type="button" class="seg-btn">ON</button>
+                    <button id="btn-lobby-half-bind-off" type="button" class="seg-btn active off">OFF</button>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="input-player-name">
+                    <span>👤 あなたのニックネーム（最大16文字）</span>
+                </label>
+                <input type="text" id="input-player-name" class="text-input" maxlength="16" placeholder="未入力可（自動で動物名がつきます）">
+            </div>
+
+            <div class="sub-box">
+                <button id="btn-create-room" type="button" class="btn-primary">
+                    <span>＋ 新しい対戦ルームを作成</span>
+                </button>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label" for="input-room-id">
+                    <span>🚪 ルームIDを入力して参加</span>
+                </label>
+                <div class="room-input-row">
+                    <input type="text" id="input-room-id" class="room-code-input" maxlength="8" placeholder="A7K9M2X4">
+                    <button id="btn-join-room" type="button" class="btn-sky">参加する</button>
+                </div>
+            </div>
+
+            <div class="divider-line">練習・動作テスト</div>
+
+            <button id="btn-ai-mode" type="button" class="btn-ai-start">
+                <span>🤖 AIと対戦を開始</span>
+            </button>
+        </section>
+
+        <!-- 待機画面 -->
+        <section id="screenWaiting" class="card-panel waiting-card hidden">
+            <div id="wait-status-pill" class="wait-pill">
+                <span id="wait-status-dot" class="status-dot"></span>
+                <span id="wait-status-text">対戦相手の入室を待っています</span>
+            </div>
+
+            <p style="font-size:11px;color:#94a3b8;">ルームID</p>
+            <div id="waiting-room-id" class="big-room-id">--------</div>
+
+            <div class="copy-grid">
+                <button id="btn-copy-link" type="button" class="btn-copy-main">🔗 招待リンクをコピー</button>
+                <button id="btn-copy-id" type="button" class="btn-copy-sub">📋 IDだけをコピー</button>
+            </div>
+
+            <div class="sns-share-grid">
+                <button id="btn-invite-sns" type="button" class="btn-invite-sns">
+                    <span>📲 SNSで招待（LINE / X）</span>
+                </button>
+            </div>
+
+            <div class="rule-summary-box" style="margin-bottom:8px;">
+                🔄 <b>革命</b>(4枚以上) / ✂ <b>8切り</b>(流し) / 🔒 <b>しばり</b>(同マーク組) / ⚠️ <b>反則上がり</b>(JKR・2・8)
+            </div>
+
+            <!-- 待機画面での階段ルール（ホストのみ変更可・ゲストは同期表示） -->
+            <div class="rule-toggle-row" style="margin-bottom:8px;">
+                <div class="rule-toggle-label">
+                    📶 階段ルール
+                    <span id="wait-stairs-sub">同マーク連番3枚以上</span>
+                </div>
+                <div id="wait-stairs-host-ctrl" class="seg-toggle">
+                    <button id="btn-wait-stairs-on" type="button" class="seg-btn">ON</button>
+                    <button id="btn-wait-stairs-off" type="button" class="seg-btn active off">OFF</button>
+                </div>
+                <div id="wait-stairs-guest-badge" class="readonly-rule-badge off hidden">階段なし</div>
+            </div>
+
+            <!-- 待機画面での片縛りルール（ホストのみ変更可・ゲストは同期表示） -->
+            <div class="rule-toggle-row" style="margin-bottom:10px;">
+                <div class="rule-toggle-label">
+                    🔒 片縛りルール
+                    <span id="wait-half-bind-sub">1枚でも同マーク一致でそのマークを縛る</span>
+                </div>
+                <div id="wait-half-bind-host-ctrl" class="seg-toggle">
+                    <button id="btn-wait-half-bind-on" type="button" class="seg-btn">ON</button>
+                    <button id="btn-wait-half-bind-off" type="button" class="seg-btn active off">OFF</button>
+                </div>
+                <div id="wait-half-bind-guest-badge" class="readonly-rule-badge off hidden">片縛りなし</div>
+            </div>
+
+            <div class="sub-box" style="text-align:left;">
+                <div class="seat-row">
+                    <div class="seat-left">
+                        <span>👑</span>
+                        <span style="font-size:12px;color:#94a3b8;flex-shrink:0;">ホスト:</span>
+                        <span id="wait-host-name" style="font-size:13px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">待機中...</span>
+                    </div>
+                    <span id="wait-host-badge" class="seat-badge">未入室</span>
+                </div>
+                <div class="seat-row">
+                    <div class="seat-left">
+                        <span>🃏</span>
+                        <span style="font-size:12px;color:#94a3b8;flex-shrink:0;">ゲスト:</span>
+                        <span id="wait-guest-name" style="font-size:13px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">待機中...</span>
+                    </div>
+                    <span id="wait-guest-badge" class="seat-badge">未入室</span>
+                </div>
+                <div class="wait-name-edit-box">
+                    <input type="text" id="input-waiting-name" class="wait-name-input" maxlength="16" placeholder="名前を変更（最大16文字）">
+                    <button id="btn-waiting-name-edit" type="button" class="btn-wait-name-edit">変更</button>
+                </div>
+            </div>
+
+            <button id="btn-toggle-ready" type="button" class="btn-ready-toggle">
+                <span id="btn-toggle-ready-text">✅ 準備完了</span>
+            </button>
+            <p id="ready-hint-text" style="font-size:11px;color:#94a3b8;margin-bottom:12px;">
+                お互いが「準備完了」を押すと配布がスタートします
+            </p>
+
+            <button id="btn-waiting-leave" type="button" class="btn-secondary">
+                <span>← ルームを閉じてホームへ戻る</span>
+            </button>
+        </section>
+
+        <!-- ゲーム画面（スクロールなし100dvh） -->
+        <section id="screenGame" class="game-wrap hidden">
+            <!-- 対戦相手情報バー -->
+            <div id="opp-bar" class="opp-bar">
+                <div id="top-chat-bubble" class="chat-bubble top hidden">
+                    <span id="top-chat-text">よろしく！</span>
+                </div>
+                <div class="opp-info">
+                    <div class="opp-avatar">🤖</div>
+                    <div style="min-width:0;">
+                        <div id="opp-name" class="opp-name">対戦相手</div>
+                        <div id="opp-status" class="opp-status-text">待機中</div>
+                    </div>
+                </div>
+                <div id="opp-count-pill" class="card-count-pill">残り 27枚</div>
+            </div>
+
+            <!-- 場のルール状態バー（2段構成） -->
+            <div class="rule-status-bar">
+                <div class="status-chips">
+                    <span id="chip-rev" class="state-chip">通常</span>
+                    <span id="chip-bind" class="state-chip">しばりなし</span>
+                    <span id="chip-stairs" class="state-chip">階段OFF</span>
+                    <span id="chip-half-bind" class="state-chip">片縛りOFF</span>
+                </div>
+                <div id="strength-indicator" class="strength-indicator">強さ:3&lt;4&lt;5&lt;6&lt;7&lt;8&lt;9&lt;10&lt;J&lt;Q&lt;K&lt;A&lt;2&lt;JKR</div>
+            </div>
+
+            <!-- AI勝率予想バー＆直前の手の評価バッジ -->
+            <div id="ai-eval-bar" class="ai-eval-bar">
+                <div class="ai-eval-top">
+                    <span id="eval-pct-me" class="eval-pct-me">自分 50%</span>
+                    <span id="eval-pill" class="eval-pill ok">形勢互角</span>
+                    <span id="eval-pct-opp" class="eval-pct-opp">50% 相手</span>
+                </div>
+                <div class="eval-gauge-track">
+                    <div id="eval-gauge-me" class="eval-gauge-me" style="width: 50%;"></div>
+                </div>
+            </div>
+
+            <!-- 中央フィールド：上＝履歴エリア / 下＝現在の場 -->
+            <div class="center-field-stack">
+                <div id="history-area" class="history-area">
+                    <div class="history-header">
+                        <span class="history-header-title">出たカード履歴（左→右）</span>
+                        <span class="history-header-hint">緑:自分 / 青:相手</span>
+                    </div>
+                    <div id="history-scroll-row" class="history-scroll-row">
+                        <div class="history-empty-msg">まだ履歴はありません</div>
+                    </div>
+                </div>
+
+                <div id="table-area" class="table-area">
+                    <div id="table-effect-flash" class="table-effect-flash"></div>
+                    <div id="table-turn-pill" class="table-turn-pill">あなたのターン</div>
+                    <div id="table-last-actor" class="table-last-actor hidden"></div>
+                    <div id="table-cards-wrap" class="table-cards-wrap">
+                        <div class="table-empty-msg">場が流れています<br><span style="font-size:10px;opacity:0.85;">好きなカードを出せます</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 選択式クイックチャットバー（場と手札の間に常時表示） -->
+            <div id="quick-chat-bar" class="chat-scroll-bar" role="group" aria-label="クイックチャット">
+                <button type="button" class="quick-msg-btn">👋 よろしく！</button>
+                <button type="button" class="quick-msg-btn">👏 ナイス！</button>
+                <button type="button" class="quick-msg-btn">✨ うまい！</button>
+                <button type="button" class="quick-msg-btn angry">💢 許せない</button>
+                <button type="button" class="quick-msg-btn angry">😤 腹立つ</button>
+                <button type="button" class="quick-msg-btn hurry">⏳ まだかな</button>
+                <button type="button" class="quick-msg-btn">🤔 長考します</button>
+                <button type="button" class="quick-msg-btn">🙏 ありがとう</button>
+                <button type="button" class="quick-msg-btn">🏳️ 参りました</button>
+            </div>
+
+            <!-- 自分の手札（3行固定高さグリッド折り返し） -->
+            <div class="hand-section">
+                <div class="hand-info-row">
+                    <span id="my-hand-label">あなたの手札: 27枚</span>
+                    <span id="selection-hint-label">場が流れています：何でも出せます</span>
+                </div>
+                <div id="hand-grid" class="hand-grid"></div>
+            </div>
+
+            <!-- 2ステップ操作ボタン（決定・パス・解除）を手札のすぐ下に配置 -->
+            <div class="play-actions-row">
+                <button id="btn-play-cards" type="button" class="btn-play-cards" disabled>出す (0枚)</button>
+                <button id="btn-pass-turn" type="button" class="btn-pass-turn" disabled>パス</button>
+                <button id="btn-clear-sel" type="button" class="btn-clear-sel" disabled>解除</button>
+            </div>
+
+            <!-- 自分のプレイヤー情報バー（上部の相手カードと揃えたデザイン） -->
+            <div id="my-bar" class="my-bar active-turn">
+                <div id="bottom-chat-bubble" class="chat-bubble bottom hidden">
+                    <span id="bottom-chat-text">よろしく！</span>
+                </div>
+                <div class="my-info">
+                    <div class="my-avatar">👤</div>
+                    <div style="min-width:0;">
+                        <div id="my-name" class="my-name">あなた</div>
+                        <div id="my-status" class="my-status-text">あなたのターン</div>
+                    </div>
+                </div>
+                <div id="my-count-pill" class="card-count-pill">残り 27枚</div>
+            </div>
+
+            <!-- 下部コントロール -->
+            <div class="action-grid-3">
+                <button id="btn-toggle-guide" type="button" class="action-btn">💡 ガイドON</button>
+                <button id="btn-resign" type="button" class="action-btn amber">🏳️ 投了</button>
+                <button id="btn-show-result" type="button" class="action-btn result-reopen hidden">🏆 結果を見る</button>
+                <button id="btn-game-leave" type="button" class="action-btn rose">🚪 退出</button>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="app-footer">© lapisgames / HYPER DAIFUGO</footer>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 退出確認モーダル -->
+    <div id="leave-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 id="leave-modal-title" style="font-size:16px;font-weight:900;margin-bottom:6px;">ルームから退出しますか？</h3>
+            <p id="leave-modal-desc" style="font-size:12px;color:#94a3b8;">保存されている対局データも削除され、ホーム画面へ戻ります。</p>
+            <div class="modal-btn-row">
+                <button id="btn-cancel-leave" type="button" style="background:#334155;color:#fff;">キャンセル</button>
+                <button id="btn-confirm-leave" type="button" style="background:#e11d48;color:#fff;">退出する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 投了確認モーダル -->
+    <div id="resign-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 style="font-size:16px;font-weight:900;margin-bottom:6px;">本当に投了しますか？</h3>
+            <p style="font-size:12px;color:#94a3b8;">投了するとあなたの負けとなり、対局が終了します。</p>
+            <div class="modal-btn-row">
+                <button id="btn-cancel-resign" type="button" style="background:#334155;color:#fff;">キャンセル</button>
+                <button id="btn-confirm-resign" type="button" style="background:#d97706;color:#fff;">投了する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SNS招待モーダル -->
+    <div id="sns-invite-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 style="font-size:16px;font-weight:900;margin-bottom:6px;">📲 SNSで友達を招待</h3>
+            <p style="font-size:12px;color:#94a3b8;">送りたいアプリを選択してください</p>
+            <div class="sns-direct-grid">
+                <a id="btn-sns-direct-line" href="https://line.me/R/share" target="_top" rel="noopener noreferrer" class="sns-app-btn line">
+                    <span style="font-size:16px;">💬</span>
+                    <span>LINE</span>
+                </a>
+                <a id="btn-sns-direct-x" href="https://x.com/intent/post" target="_top" rel="noopener noreferrer" class="sns-app-btn x">
+                    <span style="font-size:16px;">𝕏</span>
+                    <span>X</span>
+                </a>
+            </div>
+            <button id="btn-sns-copy-all" type="button" class="btn-copy-main" style="width:100%;margin-top:10px;">
+                📋 招待文＋URLをコピーする
+            </button>
+            <div class="modal-btn-row" style="margin-top:10px;">
+                <button id="btn-close-sns-modal" type="button" style="background:#334155;color:#fff;">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 結果モーダル -->
+    <div id="resultModal" class="modal-backdrop hidden">
+        <div id="result-modal-frame" class="result-frame">
+            <div class="result-inner">
+                <p id="result-badge" style="font-size:11px;font-weight:900;letter-spacing:0.12em;color:#fde047;margin-bottom:4px;">★ VICTORY ★</p>
+                <h2 id="result-title" style="font-size:20px;font-weight:900;color:#fff;margin-bottom:4px;">あなたの勝利！</h2>
+                <p id="result-reason" style="font-size:12px;color:#cbd5e1;">手札をすべて出し切りました</p>
+
+                <div class="score-compare-box">
+                    <div style="flex:1;min-width:0;">
+                        <div id="result-me-name" style="font-size:12px;font-weight:800;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">あなた</div>
+                        <div id="result-me-pill" class="result-outcome-pill win">🏆 WIN</div>
+                    </div>
+                    <div style="font-size:13px;font-weight:900;color:#fbbf24;padding:0 6px;">VS</div>
+                    <div style="flex:1;min-width:0;">
+                        <div id="result-opp-name" style="font-size:12px;font-weight:800;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">相手</div>
+                        <div id="result-opp-pill" class="result-outcome-pill lose">LOSE</div>
+                    </div>
+                </div>
+
+                <!-- AI対局振り返り解説を開くボタン -->
+                <button id="btn-open-review" type="button" class="btn-review-open">
+                    <span>📈 AI対局振り返り解説を見る</span>
+                </button>
+
+                <div id="ai-rematch-panel" class="hidden" style="margin-bottom:8px;">
+                    <button id="btn-ai-rematch-now" type="button" class="btn-primary">
+                        <span>🔄 もう一度AIと対戦する</span>
+                    </button>
+                </div>
+
+                <div id="online-rematch-panel" class="sub-box" style="margin-bottom:8px;padding:10px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                        <span style="font-size:11px;font-weight:800;color:#6ee7b7;">次戦の準備</span>
+                        <span id="rematch-conn-pill" class="seat-badge ready">相手接続中</span>
+                    </div>
+                    <div id="rematch-sync-status" class="hidden" style="margin:6px 0;background:rgba(120,53,15,0.78);border:1px solid rgba(245,158,11,0.55);border-radius:8px;padding:6px 8px;font-size:11px;color:#fde68a;">
+                        <span id="rematch-sync-status-text">相手が次戦の準備画面で待っています</span>
+                    </div>
+                    <button id="btn-start-next-match" type="button" class="btn-primary" style="padding:10px;font-size:12px;">
+                        <span id="btn-start-next-match-text">✅ 次戦の準備画面へ進む</span>
+                    </button>
+                </div>
+
+                <button id="btn-result-lobby" type="button" class="btn-secondary" style="padding:9px;font-size:11px;">
+                    ルームから退出してホームへ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI対局振り返り解説モーダル -->
+    <div id="reviewModal" class="review-modal-backdrop hidden">
+        <div class="review-container">
+            <div class="review-header">
+                <div class="review-title">📈 AI対局振り返り解説</div>
+                <button id="btn-close-review" type="button" class="btn-back-result">← 結果画面へ戻る</button>
+            </div>
+
+            <!-- 1. 勝率推移グラフ（SVG折れ線グラフ） -->
+            <div class="review-card">
+                <div class="review-section-label">
+                    <span>勝率推移（上:自分100% / 中央:50% / 下:相手0%）</span>
+                    <span style="font-size:9.5px;color:#94a3b8;">点をタップで移動</span>
+                </div>
+                <div class="review-chart-wrap">
+                    <svg id="review-chart-svg" class="review-chart-svg" viewBox="0 0 460 150" preserveAspectRatio="none"></svg>
+                </div>
+                <div class="review-step-controls">
+                    <button id="btn-rev-first" type="button" class="step-btn" title="最初の手">⏮</button>
+                    <button id="btn-rev-prev" type="button" class="step-btn">◀ 前の手</button>
+                    <span id="review-step-counter" class="step-counter">0 / 0</span>
+                    <button id="btn-rev-next" type="button" class="step-btn">次の手 ▶</button>
+                    <button id="btn-rev-last" type="button" class="step-btn" title="最後の手">⏭</button>
+                </div>
+            </div>
+
+            <!-- 2. 選択した手の詳細解説エリア -->
+            <div class="review-card">
+                <div class="review-section-label">
+                    <span>選択中の手の詳細解説</span>
+                    <span id="review-eval-pill" class="eval-pill ok">普通</span>
+                </div>
+                <div class="review-detail-top">
+                    <span id="review-actor-tag" class="review-actor-tag me">自分</span>
+                    <span id="review-turn-num" style="font-size:11px;color:#94a3b8;font-weight:800;">第1手</span>
+                </div>
+                <div id="review-move-text" class="review-move-text">-</div>
+                <div id="review-rate-row" class="review-rate-row">勝率: <b>50% → 50%</b></div>
+                <div id="review-reason-box" class="review-reason-box">解説がここに表示されます。</div>
+                <div id="review-alt-box" class="review-alt-box hidden"></div>
+            </div>
+
+            <!-- 3. 直すべき手（悪手・疑問手）の一覧 -->
+            <div class="review-card">
+                <div class="review-section-label">
+                    <span>⚠️ 直すべき手（あなたの悪手・疑問手）</span>
+                    <span id="review-mistake-count" style="font-size:10px;color:#fda4af;">0件</span>
+                </div>
+                <div id="review-mistake-list" class="mistake-list">
+                    <div class="mistake-empty">悪手・疑問手はありませんでした！素晴らしい対局です！</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================
+            // 1. 定数・通信設定（HYPER DAIFUGO 用）
+            // =========================================================
+            const PEER_PREFIX = 'hyper-daifugo-';
+            const STORAGE_KEY = 'hyper_daifugo_session_v1';
+            const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+            const ROOM_ID_LENGTH = 8;
+
+            // クイックチャット許可リスト（ホワイトリスト検証用）
+            const ALLOWED_CHAT_MESSAGES = new Set([
+                '👋 よろしく！',
+                '👏 ナイス！',
+                '✨ うまい！',
+                '💢 許せない',
+                '😤 腹立つ',
+                '⏳ まだかな',
+                '🤔 長考します',
+                '🙏 ありがとう',
+                '🏳️ 参りました'
+            ]);
+
+            const PEER_CONFIG = {
+                debug: 0,
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' },
+                        { urls: 'stun:global.stun.twilio.com:3478' }
+                    ]
+                }
+            };
+
+            const PERSONALITY_LIST = [
+                'おだやかな', 'かしこい', '真面目な', 'のんびりな', '勇敢な',
+                'クールな', '元気な', 'マイペースな', '陽気な', '鋭い',
+                'やさしい', 'お茶目な', '冷静な', '好奇心旺盛な', '堂々とした'
+            ];
+            const ANIMAL_LIST = [
+                'ペンギン', 'コアラ', 'ウサギ', 'パンダ', 'ライオン',
+                'オオカミ', 'イルカ', 'カメ', 'ラッコ', 'ハヤブサ',
+                'アルパカ', 'タヌキ', 'フクロウ', 'ネコ', 'クマ'
+            ];
+
+            const SUITS = [
+                { key: 'S', symbol: '♠', color: 'black' },
+                { key: 'H', symbol: '♥', color: 'red' },
+                { key: 'D', symbol: '♦', color: 'red' },
+                { key: 'C', symbol: '♣', color: 'black' }
+            ];
+            const SUIT_ORDER = { S: 0, H: 1, D: 2, C: 3, JKR: 4 };
+            // 通常時のランク番号: 0='3', 1='4', ..., 5='8', ..., 11='A', 12='2', 13='JKR'
+            const RANK_LABELS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+
+            let peer = null;
+            let conn = null;
+            let playMode = 'online'; // 'online' | 'ai'
+            let isHost = false;
+            let currentRoomId = '';
+            let myRole = 'host'; // 'host' | 'guest'
+            let myNickName = '';
+            let showGuide = true;
+            let soundEnabled = true;
+            let lobbyAllowStairs = false;
+            let lobbyAllowHalfBind = false;
+            let intentionalLeave = false;
+
+            let gameState = null;
+            let selectedCardIds = new Set();
+            let aiTurnTimer = null;
+            let lastHistoryLength = 0;
+
+            let reviewIndex = 0;
+
+            let localNextWaiting = false;
+            let peerNextWaiting = false;
+            let localNextReady = false;
+            let peerNextReady = false;
+
+            let heartbeatTimer = null;
+            let lastChatSentAt = 0;
+            let sentChatTimestamps = [];
+            let receivedChatTimestamps = [];
+
+            const views = {
+                lobby: document.getElementById('screenLobby'),
+                waiting: document.getElementById('screenWaiting'),
+                game: document.getElementById('screenGame')
+            };
+
+            // =========================================================
+            // 2. 効果音（Web Audio API）
+            // =========================================================
+            let audioCtx = null;
+            function getAudioContext() {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                return audioCtx;
+            }
+
+            function playTone(freq, type, startTime, duration, gainVal = 0.12) {
+                const ctx = getAudioContext();
+                if (!ctx || !soundEnabled) return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, startTime);
+                gain.gain.setValueAtTime(gainVal, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            }
+
+            function playSoundEffect(kind) {
+                if (!soundEnabled) return;
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                if (kind === 'play') {
+                    playTone(520, 'triangle', now, 0.08, 0.14);
+                    playTone(720, 'sine', now + 0.04, 0.09, 0.1);
+                } else if (kind === 'pass') {
+                    playTone(260, 'sine', now, 0.12, 0.09);
+                } else if (kind === 'clear') {
+                    playTone(440, 'triangle', now, 0.08, 0.12);
+                    playTone(660, 'triangle', now + 0.06, 0.12, 0.12);
+                    playTone(880, 'sine', now + 0.12, 0.16, 0.12);
+                } else if (kind === 'revolution') {
+                    [330, 440, 554, 659, 880].forEach((f, i) => playTone(f, 'sawtooth', now + i * 0.06, 0.18, 0.1));
+                } else if (kind === 'win') {
+                    [523, 659, 784, 1046].forEach((f, i) => playTone(f, 'triangle', now + i * 0.09, 0.28, 0.15));
+                } else if (kind === 'lose') {
+                    [260, 220, 185].forEach((f, i) => playTone(f, 'triangle', now + i * 0.16, 0.3, 0.14));
+                } else if (kind === 'chat') {
+                    playTone(700, 'sine', now, 0.08, 0.09);
+                    playTone(920, 'sine', now + 0.06, 0.1, 0.09);
+                }
+            }
+
+            // =========================================================
+            // 3. 大富豪カード・ルールエンジン
+            // =========================================================
+            function createDeck54() {
+                const deck = [];
+                let id = 1;
+                for (const suit of SUITS) {
+                    for (let rank = 0; rank < 13; rank++) {
+                        deck.push({
+                            id: `c_${id++}`,
+                            suit: suit.key,
+                            symbol: suit.symbol,
+                            color: suit.color,
+                            rank: rank,
+                            label: RANK_LABELS[rank],
+                            isJoker: false
+                        });
+                    }
+                }
+                for (let j = 0; j < 2; j++) {
+                    deck.push({
+                        id: `jkr_${j + 1}`,
+                        suit: 'JKR',
+                        symbol: '★',
+                        color: 'joker',
+                        rank: 13,
+                        label: 'JKR',
+                        isJoker: true
+                    });
+                }
+                return deck;
+            }
+
+            function shuffle(arr) {
+                const copy = [...arr];
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                return copy;
+            }
+
+            function getCardStrength(rank, isRevolution) {
+                if (rank === 13) return 100; // JKRは常に最強
+                return isRevolution ? (12 - rank) : rank;
+            }
+
+            function sortHand(hand, isRevolution) {
+                return [...hand].sort((a, b) => {
+                    const sa = getCardStrength(a.rank, isRevolution);
+                    const sb = getCardStrength(b.rank, isRevolution);
+                    if (sa !== sb) return sa - sb;
+                    return (SUIT_ORDER[a.suit] ?? 9) - (SUIT_ORDER[b.suit] ?? 9);
+                });
+            }
+
+            function suitKeyToSymbol(key) {
+                const found = SUITS.find(s => s.key === key);
+                return found ? found.symbol : key;
+            }
+
+            function normalizeSuits(suitArr) {
+                if (!Array.isArray(suitArr)) return [];
+                const uniq = [...new Set(suitArr.filter(s => s !== 'JKR'))];
+                uniq.sort((a, b) => (SUIT_ORDER[a] ?? 9) - (SUIT_ORDER[b] ?? 9));
+                return uniq;
+            }
+
+            function formatSuits(suitArr) {
+                return normalizeSuits(suitArr).map(suitKeyToSymbol).join('');
+            }
+
+            function formatCardListShort(cards) {
+                if (!cards || cards.length === 0) return 'パス';
+                return cards.map(c => c.isJoker ? 'JKR' : `${c.symbol}${c.label}`).join(' ');
+            }
+
+            function satisfiesBindSuits(normals, jokerCount, bindSuits, isStairs, allowHalfBind) {
+                if (!bindSuits || bindSuits.length === 0) return true;
+                if (isStairs) {
+                    return normals.length > 0 && normals.every(c => bindSuits.includes(c.suit));
+                }
+                const normalSuits = normals.map(c => c.suit);
+                if (allowHalfBind) {
+                    const missing = bindSuits.filter(s => !normalSuits.includes(s));
+                    return jokerCount >= missing.length;
+                }
+                const allInBind = normalSuits.every(s => bindSuits.includes(s));
+                if (!allInBind) return false;
+                const missing = bindSuits.filter(s => !normalSuits.includes(s));
+                return jokerCount >= missing.length;
+            }
+
+            function shouldTriggerBind(prevField, playResult, allowHalfBind) {
+                if (!prevField || !prevField.suitSet || prevField.suitSet.length === 0) return null;
+                if (!playResult || playResult.onlyJokers) return null;
+
+                const prevSuits = normalizeSuits(prevField.suitSet);
+                const currSuits = normalizeSuits(playResult.suitSet);
+                if (prevSuits.length === 0 || currSuits.length === 0) return null;
+
+                if (playResult.isStairs && prevField.isStairs) {
+                    if (prevSuits.length === 1 && currSuits.length === 1 && prevSuits[0] === currSuits[0]) {
+                        return [currSuits[0]];
+                    }
+                    return null;
+                }
+
+                if (prevField.count === playResult.count) {
+                    if (allowHalfBind) {
+                        const common = currSuits.filter(s => prevSuits.includes(s));
+                        if (common.length > 0) {
+                            return normalizeSuits(common);
+                        }
+                        return null;
+                    }
+
+                    const prevExact = prevSuits.length === currSuits.length && prevSuits.every((s, i) => s === currSuits[i]);
+                    if (prevExact && playResult.jokerCount === 0 && (prevField.jokerCount || 0) === 0) {
+                        return prevSuits;
+                    }
+                    if (playResult.jokerCount > 0 || (prevField.jokerCount || 0) > 0) {
+                        const allInPrev = currSuits.every(s => prevSuits.includes(s));
+                        const missingFromPrev = prevSuits.filter(s => !currSuits.includes(s));
+                        if (allInPrev && playResult.jokerCount >= missingFromPrev.length) {
+                            return prevSuits;
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function analyzeStairs(cards) {
+                const count = cards.length;
+                if (count < 3) return null;
+
+                const normals = cards.filter(c => !c.isJoker);
+                const jokerCount = count - normals.length;
+                if (normals.length === 0) return null;
+
+                const suit = normals[0].suit;
+                if (!normals.every(c => c.suit === suit)) return null;
+
+                const ranks = normals.map(c => c.rank).sort((a, b) => a - b);
+                for (let i = 1; i < ranks.length; i++) {
+                    if (ranks[i] === ranks[i - 1]) return null;
+                }
+
+                const minNormal = ranks[0];
+                const maxNormal = ranks[ranks.length - 1];
+                const neededSpan = maxNormal - minNormal;
+                if (neededSpan > count - 1) return null;
+
+                const extra = (count - 1) - neededSpan;
+                let seqMin = minNormal;
+                let seqMax = maxNormal;
+                if (extra > 0) {
+                    const extendHigh = Math.min(extra, 12 - seqMax);
+                    seqMax += extendHigh;
+                    const extendLow = extra - extendHigh;
+                    seqMin -= extendLow;
+                }
+                if (seqMin < 0 || seqMax > 12) return null;
+
+                const seqRanks = [];
+                for (let r = seqMin; r <= seqMax; r++) seqRanks.push(r);
+
+                return {
+                    suit,
+                    minRank: seqMin,
+                    maxRank: seqMax,
+                    seqRanks,
+                    hasEight: seqRanks.includes(5),
+                    hasTwo: seqRanks.includes(12),
+                    hasThree: seqRanks.includes(0)
+                };
+            }
+
+            function validatePlay(cards, state) {
+                if (!cards || cards.length === 0) {
+                    return { valid: false, reason: 'カードを選択してください' };
+                }
+
+                const allowStairs = Boolean(state && state.allowStairs);
+                const allowHalfBind = Boolean(state && state.allowHalfBind);
+                const isRevolution = Boolean(state && state.isRevolution);
+                const bindSuits = (state && Array.isArray(state.bindSuits) && state.bindSuits.length > 0)
+                    ? normalizeSuits(state.bindSuits)
+                    : null;
+
+                const normals = cards.filter(c => !c.isJoker);
+                const jokerCount = cards.length - normals.length;
+                const count = cards.length;
+                const field = state ? state.field : null;
+                const hasField = Boolean(field && field.cards && field.cards.length > 0);
+
+                let isSameRank = false;
+                let effectiveRank = 13;
+                if (normals.length === 0) {
+                    isSameRank = true;
+                    effectiveRank = 13;
+                } else if (normals.every(c => c.rank === normals[0].rank)) {
+                    isSameRank = true;
+                    effectiveRank = normals[0].rank;
+                }
+
+                let stairsInfo = null;
+                if (!isSameRank && allowStairs && count >= 3) {
+                    stairsInfo = analyzeStairs(cards);
+                }
+
+                if (!isSameRank && !stairsInfo) {
+                    if (allowStairs && count >= 3) {
+                        return { valid: false, reason: '出せません：同じ数字、または同マーク連番3枚以上（階段）を選んでください' };
+                    }
+                    return { valid: false, reason: '出せません：同じ数字を選んでください' };
+                }
+
+                const isStairs = Boolean(stairsInfo);
+                const suitSet = isStairs
+                    ? [stairsInfo.suit]
+                    : normalizeSuits(normals.map(c => c.suit));
+
+                const compareRank = isStairs
+                    ? (isRevolution ? stairsInfo.minRank : stairsInfo.maxRank)
+                    : effectiveRank;
+                const myStrength = getCardStrength(compareRank, isRevolution);
+
+                if (hasField) {
+                    const fieldIsStairs = Boolean(field.isStairs);
+                    if (isStairs !== fieldIsStairs) {
+                        return {
+                            valid: false,
+                            reason: fieldIsStairs ? '出せません：階段の場には階段のみ出せます' : '出せません：階段は階段の場（または流れた場）でのみ出せます'
+                        };
+                    }
+                    if (count !== field.count) {
+                        return { valid: false, reason: `出せません：場と同じ${field.count}枚で選んでください` };
+                    }
+
+                    const fieldCompareRank = fieldIsStairs
+                        ? (isRevolution ? field.minRank : field.maxRank)
+                        : field.rank;
+                    if (myStrength <= getCardStrength(fieldCompareRank, isRevolution)) {
+                        return { valid: false, reason: '出せません：場のカードより弱いです' };
+                    }
+
+                    if (bindSuits && !satisfiesBindSuits(normals, jokerCount, bindSuits, isStairs, allowHalfBind)) {
+                        const bindLabel = allowHalfBind ? '片縛り' : 'しばり';
+                        const needMsg = allowHalfBind ? `${formatSuits(bindSuits)}を含む手` : `${formatSuits(bindSuits)}`;
+                        return { valid: false, reason: `出せません：🔒${bindLabel}(${needMsg})が必要です` };
+                    }
+                }
+
+                const triggersRevolution = count >= 4;
+                const triggersEightCut = isStairs
+                    ? stairsInfo.hasEight
+                    : (normals.length > 0 && effectiveRank === 5);
+
+                return {
+                    valid: true,
+                    isStairs,
+                    effectiveRank: compareRank,
+                    minRank: isStairs ? stairsInfo.minRank : effectiveRank,
+                    maxRank: isStairs ? stairsInfo.maxRank : effectiveRank,
+                    seqRanks: isStairs ? stairsInfo.seqRanks : null,
+                    count,
+                    jokerCount,
+                    suitSet,
+                    triggersRevolution,
+                    triggersEightCut,
+                    onlyJokers: normals.length === 0
+                };
+            }
+
+            function findStairCandidates(hand, state, exactLen) {
+                if (!state.allowStairs) return [];
+                const jokers = hand.filter(c => c.isJoker);
+                const results = [];
+
+                for (const suitObj of SUITS) {
+                    const suitCards = hand.filter(c => !c.isJoker && c.suit === suitObj.key);
+                    if (suitCards.length === 0) continue;
+                    const byRank = new Map();
+                    suitCards.forEach(c => { if (!byRank.has(c.rank)) byRank.set(c.rank, c); });
+
+                    const minLen = exactLen || 3;
+                    const maxLen = exactLen || Math.min(5, suitCards.length + jokers.length);
+
+                    for (let len = minLen; len <= maxLen; len++) {
+                        for (let start = 0; start <= 13 - len; start++) {
+                            const pick = [];
+                            let usedJokers = 0;
+                            let normalCount = 0;
+                            for (let r = start; r < start + len; r++) {
+                                if (byRank.has(r)) {
+                                    pick.push(byRank.get(r));
+                                    normalCount++;
+                                } else if (usedJokers < jokers.length) {
+                                    pick.push(jokers[usedJokers]);
+                                    usedJokers++;
+                                } else {
+                                    break;
+                                }
+                            }
+                            if (pick.length === len && normalCount >= 2) {
+                                const check = validatePlay(pick, state);
+                                if (check.valid && check.isStairs) {
+                                    results.push(pick);
+                                }
+                            }
+                        }
+                    }
+                }
+                return results;
+            }
+
+            function getPlayableCardIds(hand, state) {
+                const playable = new Set();
+                if (!state || state.phase !== 'playing') return playable;
+
+                const field = state.field;
+                const hasField = Boolean(field && field.cards && field.cards.length > 0);
+                const allowHalfBind = Boolean(state.allowHalfBind);
+
+                if (!hasField) {
+                    hand.forEach(c => playable.add(c.id));
+                    return playable;
+                }
+
+                if (field.isStairs) {
+                    const stairCands = findStairCandidates(hand, state, field.count);
+                    stairCands.forEach(cand => cand.forEach(c => playable.add(c.id)));
+                    return playable;
+                }
+
+                const needCount = field.count;
+                const jokers = hand.filter(c => c.isJoker);
+                const normalsByRank = new Map();
+                hand.filter(c => !c.isJoker).forEach(c => {
+                    if (!normalsByRank.has(c.rank)) normalsByRank.set(c.rank, []);
+                    normalsByRank.get(c.rank).push(c);
+                });
+
+                const bindSuits = (Array.isArray(state.bindSuits) && state.bindSuits.length > 0)
+                    ? normalizeSuits(state.bindSuits)
+                    : null;
+
+                for (const [, group] of normalsByRank.entries()) {
+                    if (group.length + jokers.length < needCount) continue;
+
+                    if (bindSuits) {
+                        const bindMatching = group.filter(c => bindSuits.includes(c.suit));
+                        if (allowHalfBind) {
+                            const missingBindCount = bindSuits.filter(s => !bindMatching.some(c => c.suit === s)).length;
+                            if (jokers.length >= missingBindCount && group.length + jokers.length >= needCount) {
+                                const reqCards = bindSuits
+                                    .map(s => bindMatching.find(c => c.suit === s))
+                                    .filter(Boolean);
+                                const reqIds = new Set(reqCards.map(c => c.id));
+                                const others = group.filter(c => !reqIds.has(c.id));
+                                const sample = [...reqCards, ...jokers.slice(0, missingBindCount)];
+                                for (const oc of others) {
+                                    if (sample.length >= needCount) break;
+                                    sample.push(oc);
+                                }
+                                for (let ji = missingBindCount; ji < jokers.length && sample.length < needCount; ji++) {
+                                    sample.push(jokers[ji]);
+                                }
+                                if (sample.length === needCount && validatePlay(sample, state).valid) {
+                                    group.forEach(c => playable.add(c.id));
+                                    if (missingBindCount > 0 || group.length < needCount) {
+                                        jokers.forEach(j => playable.add(j.id));
+                                    }
+                                }
+                            }
+                        } else {
+                            if (bindMatching.length + jokers.length >= needCount) {
+                                const takeNormals = Math.min(bindMatching.length, needCount);
+                                const needJokers = needCount - takeNormals;
+                                const sample = [...bindMatching.slice(0, takeNormals), ...jokers.slice(0, needJokers)];
+                                if (validatePlay(sample, state).valid) {
+                                    bindMatching.forEach(c => playable.add(c.id));
+                                    if (needJokers > 0) jokers.forEach(j => playable.add(j.id));
+                                }
+                            }
+                        }
+                    } else {
+                        const takeNormals = Math.min(group.length, needCount);
+                        const needJokers = needCount - takeNormals;
+                        const sample = [...group.slice(0, takeNormals), ...jokers.slice(0, needJokers)];
+                        if (validatePlay(sample, state).valid) {
+                            group.forEach(c => playable.add(c.id));
+                            if (needJokers > 0) jokers.forEach(j => playable.add(j.id));
+                        }
+                    }
+                }
+
+                if (jokers.length >= needCount) {
+                    if (validatePlay(jokers.slice(0, needCount), state).valid) {
+                        jokers.forEach(j => playable.add(j.id));
+                    }
+                }
+
+                return playable;
+            }
+
+            function isFoulFinish(cards, isRevolution, checkResult) {
+                const jokers = cards.filter(c => c.isJoker);
+                const normals = cards.filter(c => !c.isJoker);
+                if (jokers.length > 0 && normals.length === 0) return 'ジョーカー上がり';
+
+                if (checkResult && checkResult.isStairs && Array.isArray(checkResult.seqRanks)) {
+                    if (checkResult.seqRanks.includes(5)) return '8上がり（階段）';
+                    if (!isRevolution && checkResult.seqRanks.includes(12)) return '2上がり（階段）';
+                    if (isRevolution && checkResult.seqRanks.includes(0)) return '3上がり（革命中・階段）';
+                    return null;
+                }
+
+                if (normals.some(c => c.rank === 5)) return '8上がり';
+                if (!isRevolution && normals.some(c => c.rank === 12)) return '2上がり';
+                if (isRevolution && normals.some(c => c.rank === 0)) return '3上がり（革命中）';
+                return null;
+            }
+
+            // =========================================================
+            // 3.5 AI勝率予想＆手の評価エンジン
+            // =========================================================
+            function evaluateHandPower(hand, isRevolution) {
+                if (!hand || hand.length === 0) return 1000;
+                let power = 0;
+                const rankCounts = new Map();
+                let strongestCount = 0;
+                let eightCount = 0;
+
+                hand.forEach(c => {
+                    if (c.isJoker) {
+                        power += 22;
+                    } else {
+                        const s = getCardStrength(c.rank, isRevolution);
+                        power += s * 1.35;
+                        if (s >= 11) strongestCount++;
+                        if (c.rank === 5) {
+                            eightCount++;
+                            power += 6;
+                        }
+                        rankCounts.set(c.rank, (rankCounts.get(c.rank) || 0) + 1);
+                    }
+                });
+
+                for (const [, cnt] of rankCounts.entries()) {
+                    if (cnt === 2) power += 4;
+                    else if (cnt === 3) power += 10;
+                    else if (cnt >= 4) power += 18;
+                }
+
+                power += strongestCount * 3.5;
+                power += eightCount * 2;
+                return power;
+            }
+
+            function computeHostWinRate(state) {
+                if (!state) return 50;
+                if (state.phase === 'finished') {
+                    if (state.winner === 'host') return 100;
+                    if (state.winner === 'guest') return 0;
+                }
+                const hostHand = state.hands.host || [];
+                const guestHand = state.hands.guest || [];
+                if (hostHand.length === 0) return 100;
+                if (guestHand.length === 0) return 0;
+
+                const isRev = Boolean(state.isRevolution);
+                const countDiff = (guestHand.length - hostHand.length) * 4.2;
+
+                const hostPower = evaluateHandPower(hostHand, isRev) / Math.max(1, hostHand.length);
+                const guestPower = evaluateHandPower(guestHand, isRev) / Math.max(1, guestHand.length);
+                const powerDiff = (hostPower - guestPower) * 2.4;
+
+                let initiative = 0;
+                const hasField = Boolean(state.field && state.field.cards && state.field.cards.length > 0);
+                if (!hasField) {
+                    initiative = state.turn === 'host' ? 5.5 : -5.5;
+                } else {
+                    initiative = state.turn === 'host' ? 1.5 : -1.5;
+                }
+
+                const hostJkr = hostHand.filter(c => c.isJoker).length;
+                const guestJkr = guestHand.filter(c => c.isJoker).length;
+                const jkrDiff = (hostJkr - guestJkr) * 5.5;
+
+                const raw = 50 + countDiff + powerDiff + initiative + jkrDiff;
+                return Math.max(5, Math.min(95, Math.round(raw)));
+            }
+
+            function winRateForRole(hostRate, role) {
+                return role === 'host' ? hostRate : (100 - hostRate);
+            }
+
+            function evaluateMoveEntry({
+                role,
+                actorName,
+                actionType,
+                cards,
+                check,
+                beforeHostRate,
+                afterHostRate,
+                didBind,
+                didRev,
+                didEightCut,
+                foulReason,
+                hadAlternativePlay
+            }) {
+                const beforeRoleRate = winRateForRole(beforeHostRate, role);
+                const afterRoleRate = winRateForRole(afterHostRate, role);
+                const delta = afterRoleRate - beforeRoleRate;
+
+                let evalRank = 'ok';
+                let evalLabel = '普通';
+                let reason = '';
+                let altText = '';
+
+                if (actionType === 'foul') {
+                    evalRank = 'blunder';
+                    evalLabel = '痛恨の反則';
+                    reason = `最後のカードが「${foulReason}」となり反則上がりで敗北しました。強い札や8は先に消費し、通常札を最後に残しましょう。`;
+                    altText = '💡 別の札から出して、反則にならない手札を残すのが鉄則です。';
+                } else if (actionType === 'finish') {
+                    evalRank = 'win';
+                    evalLabel = '勝利の一手！';
+                    reason = `${formatCardListShort(cards)} で見事に手札を出し切り、勝利を決めました！`;
+                } else if (actionType === 'pass') {
+                    if (hadAlternativePlay) {
+                        if (delta <= -6) {
+                            evalRank = 'inaccuracy';
+                            evalLabel = '疑問手';
+                            reason = `出せるカードがありましたがパスを選び、相手に主導権（場流れ）を渡しました。`;
+                            altText = `💡 推奨候補：${hadAlternativePlay} で場を取りに行く手もありました。`;
+                        } else {
+                            evalRank = 'ok';
+                            evalLabel = '普通';
+                            reason = `温存を意識したパスです。相手に流れが渡ったため、次の切り返しに備えましょう。`;
+                            altText = `💡 別候補：${hadAlternativePlay}`;
+                        }
+                    } else {
+                        evalRank = 'ok';
+                        evalLabel = '普通';
+                        reason = `現在の場に出せる有効な手がないため、やむを得ないパスです。`;
+                    }
+                } else {
+                    const cardCount = cards.length;
+                    const reasons = [];
+
+                    if (didRev) {
+                        reasons.push('革命で強さ関係を逆転し、手札の価値を大きく変えました');
+                    }
+                    if (didEightCut) {
+                        reasons.push('8切りで場を流し、主導権を維持したまま連続で動けます');
+                    }
+                    if (didBind) {
+                        reasons.push('スートしばりを成立させ、相手の出せる札を制限しました');
+                    }
+                    if (check && check.isStairs) {
+                        reasons.push(`階段${cardCount}枚出しで一気に手札を圧縮できました`);
+                    } else if (cardCount >= 2) {
+                        reasons.push(`${cardCount}枚組で効率よく残り枚数を減らしました`);
+                    }
+
+                    const usedStrong = cards.some(c => c.isJoker || (!didRev && c.rank === 12));
+
+                    if (didRev || didEightCut || delta >= 10) {
+                        evalRank = 'best';
+                        evalLabel = '最善手！';
+                        reason = reasons.length > 0
+                            ? `${reasons.join('。')}。勝率を大きく引き上げる素晴らしい一手です。`
+                            : '残り枚数と主導権の両面で極めて有効な一手です。';
+                    } else if (didBind || (check && check.isStairs) || cardCount >= 3 || delta >= 4) {
+                        evalRank = 'good';
+                        evalLabel = '好手！';
+                        reason = reasons.length > 0
+                            ? `${reasons.join('。')}。有利な展開を作れています。`
+                            : '手札のバランスを保ちつつ着実にゴールへ近づく好手です。';
+                    } else if (delta <= -10) {
+                        evalRank = 'blunder';
+                        evalLabel = '悪手';
+                        reason = usedStrong
+                            ? '強力なカード（2やジョーカー）を早い段階で消費しすぎた可能性があります。'
+                            : '相手との枚数・主導権のバランスが悪化し、勝率が大きく下がりました。';
+                        if (hadAlternativePlay) altText = `💡 推奨候補：${hadAlternativePlay}`;
+                    } else if (delta <= -4) {
+                        evalRank = 'inaccuracy';
+                        evalLabel = '疑問手';
+                        reason = usedStrong
+                            ? '強い札を切りすぎたため、終盤の切り返し力がやや低下しました。'
+                            : 'もう少し効率的な枚数・弱札処理の選択肢があったかもしれません。';
+                        if (hadAlternativePlay) altText = `💡 推奨候補：${hadAlternativePlay}`;
+                    } else {
+                        evalRank = 'ok';
+                        evalLabel = '普通';
+                        reason = reasons.length > 0
+                            ? `${reasons.join('。')}。堅実な進行です。`
+                            : '場のルールに沿った堅実な一手です。次の流しのタイミングを伺いましょう。';
+                    }
+                }
+
+                return {
+                    role,
+                    actorName,
+                    actionType,
+                    cards: cards ? cards.map(c => ({ ...c })) : [],
+                    moveText: actionType === 'pass' ? 'パス（場流れ）' : formatCardListShort(cards),
+                    beforeHostRate,
+                    afterHostRate,
+                    evalRank,
+                    evalLabel,
+                    reason,
+                    altText
+                };
+            }
+
+            function buildSelectionGuide(selectedCards, myHand, state, isMyTurn, check) {
+                if (!isMyTurn) {
+                    return {
+                        text: state.phase === 'finished' ? '結果を確認してください' : '相手のターンです',
+                        color: '#94a3b8'
+                    };
+                }
+
+                if (!showGuide) {
+                    return {
+                        text: selectedCards.length > 0 ? `選択: ${selectedCards.length}枚` : '',
+                        color: '#cbd5e1'
+                    };
+                }
+
+                const allowHalfBind = Boolean(state.allowHalfBind);
+
+                if (selectedCards.length === 0) {
+                    const hasField = Boolean(state.field && state.field.cards && state.field.cards.length > 0);
+                    if (!hasField) {
+                        return {
+                            text: state.allowStairs ? '場が流れています：階段やペアも出せます' : '場が流れています：何でも出せます',
+                            color: '#fde047'
+                        };
+                    }
+                    if (state.bindSuits && state.bindSuits.length > 0) {
+                        const label = allowHalfBind ? '片縛り' : 'しばり';
+                        const hint = allowHalfBind ? `${formatSuits(state.bindSuits)}を含む光るカード` : `${formatSuits(state.bindSuits)}の光るカード`;
+                        return {
+                            text: `🔒 ${label}(${formatSuits(state.bindSuits)})：${hint}を選択`,
+                            color: '#fde047'
+                        };
+                    }
+                    return {
+                        text: state.field.isStairs ? '階段の場：光るカードで強い階段を選択' : '光るカードをタップして選択',
+                        color: '#fde047'
+                    };
+                }
+
+                if (!check.valid) {
+                    return {
+                        text: check.reason,
+                        color: '#fda4af'
+                    };
+                }
+
+                const effects = [];
+                const isFinishMove = selectedCards.length === myHand.length;
+                let isFoul = false;
+                if (isFinishMove) {
+                    const foul = isFoulFinish(selectedCards, state.isRevolution, check);
+                    if (foul) {
+                        isFoul = true;
+                        effects.push(`⚠反則上がり注意（${foul}）：この手は負けになります`);
+                    }
+                }
+                if (check.isStairs) {
+                    effects.push('階段！');
+                }
+                if (check.triggersEightCut && !isFinishMove) {
+                    effects.push('8切り：場が流れて再びあなたの番！');
+                }
+                if (check.triggersRevolution) {
+                    effects.push(state.isRevolution ? '革命返し：強さが通常に戻ります！' : '革命：カードの強さが逆転します！');
+                }
+
+                if (!check.triggersEightCut && !isFinishMove) {
+                    const nextBind = shouldTriggerBind(state.field, check, allowHalfBind);
+                    if (nextBind) {
+                        if (allowHalfBind) {
+                            const merged = state.bindSuits ? normalizeSuits([...state.bindSuits, ...nextBind]) : nextBind;
+                            const isNewOrAdded = !state.bindSuits || merged.length > state.bindSuits.length;
+                            if (isNewOrAdded) {
+                                effects.push(`片縛り発生：次は${formatSuits(merged)}を含む手のみ出せます！`);
+                            }
+                        } else if (!state.bindSuits) {
+                            effects.push(`しばり発生：次は${formatSuits(nextBind)}のみ出せます！`);
+                        }
+                    }
+                }
+
+                if (effects.length === 0) {
+                    return {
+                        text: isFinishMove
+                            ? '🎉 この手で上がり！勝利が決まります！'
+                            : '出すと場が更新されます（次はこれより強いカード）',
+                        color: '#34d399'
+                    };
+                }
+
+                return {
+                    text: effects.join(' / '),
+                    color: isFoul ? '#fbbf24' : '#34d399'
+                };
+            }
+
+            function chooseAiPlay(hand, state) {
+                const field = state.field;
+                const hasField = Boolean(field && field.cards && field.cards.length > 0);
+                const allowHalfBind = Boolean(state.allowHalfBind);
+                const sorted = sortHand(hand, state.isRevolution);
+                const jokers = sorted.filter(c => c.isJoker);
+                const normalsByRank = new Map();
+                sorted.filter(c => !c.isJoker).forEach(c => {
+                    if (!normalsByRank.has(c.rank)) normalsByRank.set(c.rank, []);
+                    normalsByRank.get(c.rank).push(c);
+                });
+
+                const candidates = [];
+
+                if (!hasField) {
+                    if (state.allowStairs) {
+                        const stairs = findStairCandidates(sorted, state, null);
+                        stairs.forEach(s => candidates.push(s));
+                    }
+                    for (const [, group] of normalsByRank.entries()) {
+                        candidates.push(group);
+                        if (group.length > 1) candidates.push([group[0]]);
+                    }
+                    if (jokers.length > 0) candidates.push([jokers[0]]);
+                } else if (field.isStairs) {
+                    const stairs = findStairCandidates(sorted, state, field.count);
+                    stairs.forEach(s => candidates.push(s));
+                } else {
+                    const needCount = field.count;
+                    const bindSuits = (Array.isArray(state.bindSuits) && state.bindSuits.length > 0)
+                        ? normalizeSuits(state.bindSuits)
+                        : null;
+
+                    for (const [, group] of normalsByRank.entries()) {
+                        if (bindSuits) {
+                            const matching = group.filter(c => bindSuits.includes(c.suit));
+                            if (allowHalfBind) {
+                                const reqCards = bindSuits
+                                    .map(s => matching.find(c => c.suit === s))
+                                    .filter(Boolean);
+                                const missingCount = bindSuits.length - reqCards.length;
+                                if (jokers.length >= missingCount && group.length + jokers.length >= needCount) {
+                                    const reqIds = new Set(reqCards.map(c => c.id));
+                                    const others = group.filter(c => !reqIds.has(c.id));
+                                    const pick = [...reqCards, ...jokers.slice(0, missingCount)];
+                                    for (const oc of others) {
+                                        if (pick.length >= needCount) break;
+                                        pick.push(oc);
+                                    }
+                                    for (let ji = missingCount; ji < jokers.length && pick.length < needCount; ji++) {
+                                        pick.push(jokers[ji]);
+                                    }
+                                    if (pick.length === needCount && validatePlay(pick, state).valid) {
+                                        candidates.push(pick);
+                                    }
+                                }
+                            } else {
+                                if (matching.length >= needCount) {
+                                    const pick = matching.slice(0, needCount);
+                                    if (validatePlay(pick, state).valid) candidates.push(pick);
+                                } else if (matching.length + jokers.length >= needCount) {
+                                    const pick = [...matching, ...jokers.slice(0, needCount - matching.length)];
+                                    if (validatePlay(pick, state).valid) candidates.push(pick);
+                                }
+                            }
+                        } else {
+                            if (group.length >= needCount) {
+                                const pick = group.slice(0, needCount);
+                                if (validatePlay(pick, state).valid) candidates.push(pick);
+                            } else if (group.length + jokers.length >= needCount) {
+                                const pick = [...group, ...jokers.slice(0, needCount - group.length)];
+                                if (validatePlay(pick, state).valid) candidates.push(pick);
+                            }
+                        }
+                    }
+                    if (jokers.length >= needCount) {
+                        const pick = jokers.slice(0, needCount);
+                        if (validatePlay(pick, state).valid) candidates.push(pick);
+                    }
+                }
+
+                if (candidates.length === 0) return null;
+
+                const safeCandidates = candidates.filter(c => {
+                    if (c.length === hand.length) {
+                        const chk = validatePlay(c, state);
+                        return !isFoulFinish(c, state.isRevolution, chk);
+                    }
+                    return true;
+                });
+                const pool = safeCandidates.length > 0 ? safeCandidates : candidates;
+                return pool[0];
+            }
+
+            // =========================================================
+            // 4. 初期状態生成＆ローカルストレージ
+            // =========================================================
+            function generateSecureRoomId() {
+                let id = '';
+                for (let i = 0; i < ROOM_ID_LENGTH; i++) {
+                    id += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+                }
+                return id;
+            }
+
+            function sanitizeRoomId(raw) {
+                return String(raw || '').toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, '').slice(0, ROOM_ID_LENGTH);
+            }
+
+            function generateRandomAnimalNickname() {
+                const p = PERSONALITY_LIST[Math.floor(Math.random() * PERSONALITY_LIST.length)];
+                const a = ANIMAL_LIST[Math.floor(Math.random() * ANIMAL_LIST.length)];
+                return `${p}${a}`;
+            }
+
+            function sanitizeName(raw, fallback) {
+                const c = String(raw || '').trim().slice(0, 16);
+                if (c) return c;
+                if (fallback) return fallback;
+                return generateRandomAnimalNickname();
+            }
+
+            function getPlayerNameInput() {
+                const el = document.getElementById('input-player-name');
+                const val = el ? el.value.trim() : '';
+                if (val) return val.slice(0, 16);
+                if (myNickName) return myNickName;
+                myNickName = generateRandomAnimalNickname();
+                return myNickName;
+            }
+
+            function buildInitialMatchState(hostName, guestName, phase, allowStairs, allowHalfBind) {
+                const deck = shuffle(createDeck54());
+                const hostHand = sortHand(deck.slice(0, 27), false);
+                const guestHand = sortHand(deck.slice(27, 54), false);
+
+                lastHistoryLength = 0;
+                const state = {
+                    phase: phase || 'waiting',
+                    matchSeq: gameState ? (gameState.matchSeq || 1) + 1 : 1,
+                    hostName: sanitizeName(hostName, 'ホスト'),
+                    guestName: guestName || '待機中...',
+                    hostReady: false,
+                    guestReady: false,
+                    allowStairs: typeof allowStairs === 'boolean' ? allowStairs : lobbyAllowStairs,
+                    allowHalfBind: typeof allowHalfBind === 'boolean' ? allowHalfBind : lobbyAllowHalfBind,
+                    turn: 'host',
+                    hands: {
+                        host: hostHand,
+                        guest: guestHand
+                    },
+                    field: null,
+                    history: [],
+                    moveLog: [],
+                    isRevolution: false,
+                    bindSuits: null,
+                    lastActor: null,
+                    lastActionText: '',
+                    winner: null,
+                    winReason: ''
+                };
+                state.currentHostWinRate = computeHostWinRate(state);
+                return state;
+            }
+
+            function saveSession() {
+                if (playMode !== 'online' || !currentRoomId || !gameState) return;
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        roomId: currentRoomId,
+                        isHost,
+                        myRole,
+                        myNickName,
+                        gameState,
+                        savedAt: Date.now()
+                    }));
+                } catch (e) {}
+            }
+
+            function clearSession() {
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            }
+
+            // =========================================================
+            // 5. 画面切替・トースト・接続バッジ
+            // =========================================================
+            function switchView(name) {
+                Object.keys(views).forEach(k => views[k].classList.toggle('hidden', k !== name));
+                document.getElementById('app-body').classList.toggle('in-game-mode', name === 'game');
+                document.getElementById('header-sub-bar').classList.toggle('hidden', name === 'lobby');
+                document.getElementById('btn-leave-room').classList.toggle('hidden', name === 'lobby');
+                document.getElementById('btn-header-copy-room').classList.toggle('hidden', playMode === 'ai');
+            }
+
+            function showToast(msg, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const el = document.createElement('div');
+                el.className = `toast-item ${type}`;
+                el.textContent = msg;
+                container.appendChild(el);
+                setTimeout(() => {
+                    el.style.opacity = '0';
+                    setTimeout(() => el.remove(), 250);
+                }, 2200);
+            }
+
+            function setConnectionBadge(state, text) {
+                const dot = document.getElementById('conn-status-dot');
+                const label = document.getElementById('conn-status-text');
+                dot.className = 'status-dot';
+                if (state === 'waiting') dot.classList.add('amber');
+                else if (state === 'error') dot.classList.add('rose');
+                else if (state === 'ai') dot.classList.add('indigo');
+                label.textContent = text;
+            }
+
+            function showChatBubble(isTop, text) {
+                const el = document.getElementById(isTop ? 'top-chat-bubble' : 'bottom-chat-bubble');
+                document.getElementById(isTop ? 'top-chat-text' : 'bottom-chat-text').textContent = text;
+                el.classList.remove('hidden');
+                el.style.animation = 'none';
+                void el.offsetWidth;
+                el.style.animation = 'bubblePop 2.6s ease forwards';
+                clearTimeout(el._t);
+                el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+            }
+
+            function triggerTableFlash(isRev = false) {
+                const fl = document.getElementById('table-effect-flash');
+                fl.className = 'table-effect-flash' + (isRev ? ' rev' : '');
+                void fl.offsetWidth;
+                fl.classList.add('active');
+            }
+
+            function updateLobbyStairsUI() {
+                document.getElementById('btn-lobby-stairs-on').className = 'seg-btn' + (lobbyAllowStairs ? ' active' : '');
+                document.getElementById('btn-lobby-stairs-off').className = 'seg-btn' + (!lobbyAllowStairs ? ' active off' : '');
+            }
+
+            function updateLobbyHalfBindUI() {
+                document.getElementById('btn-lobby-half-bind-on').className = 'seg-btn' + (lobbyAllowHalfBind ? ' active' : '');
+                document.getElementById('btn-lobby-half-bind-off').className = 'seg-btn' + (!lobbyAllowHalfBind ? ' active off' : '');
+            }
+
+            // =========================================================
+            // 6. レンダリング（待機画面・ゲーム画面・カード・履歴・勝率バー）
+            // =========================================================
+            function renderCardHtml(card, mode, isSelected, isPlayable, isDimmed) {
+                const sizeClass = mode === 'table' ? 'table-card' : (mode === 'history' ? 'history-card' : 'hand-card');
+                const cls = ['playing-card', sizeClass, card.color];
+                if (mode === 'hand') {
+                    if (isSelected) cls.push('selected');
+                    else if (isPlayable) cls.push('playable');
+                    else if (isDimmed) cls.push('dimmed');
+                }
+                let badge = '';
+                if (mode === 'hand' && showGuide) {
+                    if (card.isJoker) badge = `<span class="card-fx-badge jkr">最強</span>`;
+                    else if (card.rank === 5) badge = `<span class="card-fx-badge eight">流</span>`;
+                }
+                return `
+                    <div class="${cls.join(' ')}" data-card-id="${card.id}">
+                        ${badge}
+                        <span class="card-rank">${card.label}</span>
+                        <span class="card-suit">${card.symbol}</span>
+                    </div>
+                `;
+            }
+
+            function renderHistoryRow() {
+                const row = document.getElementById('history-scroll-row');
+                const history = Array.isArray(gameState.history) ? gameState.history : [];
+
+                if (history.length === 0) {
+                    row.innerHTML = `<div class="history-empty-msg">まだ履歴はありません</div>`;
+                    lastHistoryLength = 0;
+                    return;
+                }
+
+                row.innerHTML = history.map(entry => {
+                    if (entry.type === 'clear') {
+                        const label = entry.reason === '8切り' ? '8切' : '流し';
+                        return `
+                            <div class="history-clear-divider" title="${entry.reason || '流し'}">
+                                <span class="history-clear-label">${label}</span>
+                            </div>
+                        `;
+                    }
+                    const isMe = entry.actor === myRole;
+                    const whoLabel = isMe ? '自分' : '相手';
+                    const cardsHtml = (entry.cards || []).map(c => renderCardHtml(c, 'history', false, false, false)).join('');
+                    return `
+                        <div class="history-play-group ${isMe ? 'is-me' : 'is-opp'}">
+                            <span class="history-actor-badge">${whoLabel}</span>
+                            <div class="history-cards-inline">${cardsHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                if (history.length > lastHistoryLength) {
+                    requestAnimationFrame(() => {
+                        row.scrollLeft = row.scrollWidth;
+                    });
+                }
+                lastHistoryLength = history.length;
+            }
+
+            function renderAiEvalBar() {
+                const hostRate = typeof gameState.currentHostWinRate === 'number'
+                    ? gameState.currentHostWinRate
+                    : computeHostWinRate(gameState);
+                const myPct = winRateForRole(hostRate, myRole);
+                const oppPct = 100 - myPct;
+
+                document.getElementById('eval-pct-me').textContent = `自分 ${myPct}%`;
+                document.getElementById('eval-pct-opp').textContent = `${oppPct}% 相手`;
+                document.getElementById('eval-gauge-me').style.width = `${myPct}%`;
+
+                const pill = document.getElementById('eval-pill');
+                const log = Array.isArray(gameState.moveLog) ? gameState.moveLog : [];
+                if (log.length === 0) {
+                    pill.textContent = '形勢互角';
+                    pill.className = 'eval-pill ok';
+                } else {
+                    const last = log[log.length - 1];
+                    pill.textContent = last.evalLabel || '普通';
+                    pill.className = `eval-pill ${last.evalRank || 'ok'}`;
+                }
+            }
+
+            function renderCurrentScreen() {
+                if (!gameState) { switchView('lobby'); return; }
+                if (playMode === 'ai') setConnectionBadge('ai', 'AI対戦');
+                else if (conn && conn.open) setConnectionBadge('connected', gameState.phase === 'playing' ? '対戦中' : '相手入室済み');
+                else setConnectionBadge('waiting', '接続待ち');
+
+                if (gameState.phase === 'waiting' || (gameState.phase === 'finished' && localNextWaiting)) {
+                    switchView('waiting');
+                    renderWaitingRoom();
+                } else {
+                    switchView('game');
+                    renderGameScreen();
+                }
+            }
+
+            function renderWaitingRoom() {
+                document.getElementById('wait-host-name').textContent = gameState.hostName || '待機中...';
+                document.getElementById('wait-guest-name').textContent = gameState.guestName || '待機中...';
+
+                const stairsOn = Boolean(gameState.allowStairs);
+                const hostCtrl = document.getElementById('wait-stairs-host-ctrl');
+                const guestBadge = document.getElementById('wait-stairs-guest-badge');
+                const subText = document.getElementById('wait-stairs-sub');
+
+                if (isHost) {
+                    hostCtrl.classList.remove('hidden');
+                    guestBadge.classList.add('hidden');
+                    subText.textContent = 'ホストはここで変更できます';
+                    document.getElementById('btn-wait-stairs-on').className = 'seg-btn' + (stairsOn ? ' active' : '');
+                    document.getElementById('btn-wait-stairs-off').className = 'seg-btn' + (!stairsOn ? ' active off' : '');
+                } else {
+                    hostCtrl.classList.add('hidden');
+                    guestBadge.classList.remove('hidden');
+                    subText.textContent = 'ホストの設定が自動同期されます';
+                    guestBadge.textContent = stairsOn ? '階段あり' : '階段なし';
+                    guestBadge.className = 'readonly-rule-badge' + (stairsOn ? '' : ' off');
+                }
+
+                const halfBindOn = Boolean(gameState.allowHalfBind);
+                const hbHostCtrl = document.getElementById('wait-half-bind-host-ctrl');
+                const hbGuestBadge = document.getElementById('wait-half-bind-guest-badge');
+                const hbSubText = document.getElementById('wait-half-bind-sub');
+
+                if (isHost) {
+                    hbHostCtrl.classList.remove('hidden');
+                    hbGuestBadge.classList.add('hidden');
+                    hbSubText.textContent = 'ホストはここで変更できます';
+                    document.getElementById('btn-wait-half-bind-on').className = 'seg-btn' + (halfBindOn ? ' active' : '');
+                    document.getElementById('btn-wait-half-bind-off').className = 'seg-btn' + (!halfBindOn ? ' active off' : '');
+                } else {
+                    hbHostCtrl.classList.add('hidden');
+                    hbGuestBadge.classList.remove('hidden');
+                    hbSubText.textContent = 'ホストの設定が自動同期されます';
+                    hbGuestBadge.textContent = halfBindOn ? '片縛りあり' : '片縛りなし';
+                    hbGuestBadge.className = 'readonly-rule-badge' + (halfBindOn ? '' : ' off');
+                }
+
+                const isRematch = gameState.phase === 'finished' && localNextWaiting;
+                const hostReady = isRematch ? (isHost ? localNextReady : peerNextReady) : gameState.hostReady;
+                const guestReady = isRematch ? (!isHost ? localNextReady : peerNextReady) : gameState.guestReady;
+
+                const hb = document.getElementById('wait-host-badge');
+                const gb = document.getElementById('wait-guest-badge');
+                hb.textContent = hostReady ? '準備完了 ✔' : '準備中';
+                hb.className = 'seat-badge ' + (hostReady ? 'ready' : 'joined');
+
+                if (gameState.guestName === '待機中...') {
+                    gb.textContent = '未入室';
+                    gb.className = 'seat-badge';
+                } else {
+                    gb.textContent = guestReady ? '準備完了 ✔' : '準備中';
+                    gb.className = 'seat-badge ' + (guestReady ? 'ready' : 'joined');
+                }
+
+                const amIReady = myRole === 'host' ? hostReady : guestReady;
+                const rBtn = document.getElementById('btn-toggle-ready');
+                rBtn.classList.toggle('is-ready', Boolean(amIReady));
+                document.getElementById('btn-toggle-ready-text').textContent = amIReady ? '⏳ 準備完了済み（解除）' : '✅ 準備完了';
+
+                const ni = document.getElementById('input-waiting-name');
+                if (document.activeElement !== ni) ni.value = myNickName;
+            }
+
+            function renderGameScreen() {
+                const oppRole = myRole === 'host' ? 'guest' : 'host';
+                const myHand = sortHand(gameState.hands[myRole] || [], gameState.isRevolution);
+                const oppHand = gameState.hands[oppRole] || [];
+                const isMyTurn = gameState.phase === 'playing' && gameState.turn === myRole;
+
+                document.getElementById('opp-name').textContent = oppRole === 'host' ? gameState.hostName : gameState.guestName;
+                document.getElementById('opp-count-pill').textContent = `残り ${oppHand.length}枚`;
+                document.getElementById('opp-bar').classList.toggle('active-turn', gameState.phase === 'playing' && gameState.turn === oppRole);
+                document.getElementById('opp-status').textContent = gameState.phase === 'finished'
+                    ? '対局終了'
+                    : (gameState.turn === oppRole ? '思考中...' : '待機中');
+
+                document.getElementById('my-name').textContent = myRole === 'host' ? gameState.hostName : gameState.guestName;
+                document.getElementById('my-count-pill').textContent = `残り ${myHand.length}枚`;
+                document.getElementById('my-bar').classList.toggle('active-turn', isMyTurn);
+                document.getElementById('my-status').textContent = gameState.phase === 'finished'
+                    ? '対局終了'
+                    : (isMyTurn ? 'あなたのターン！' : '相手の手番待ち');
+
+                const chipRev = document.getElementById('chip-rev');
+                chipRev.textContent = gameState.isRevolution ? '🔄革命' : '通常';
+                chipRev.className = 'state-chip' + (gameState.isRevolution ? ' rev-active' : '');
+
+                const chipBind = document.getElementById('chip-bind');
+                if (gameState.bindSuits && gameState.bindSuits.length > 0) {
+                    const bindLabel = gameState.allowHalfBind ? '片縛' : 'しばり';
+                    chipBind.textContent = `🔒${bindLabel}(${formatSuits(gameState.bindSuits)})`;
+                    chipBind.className = 'state-chip bind-active';
+                } else {
+                    chipBind.textContent = '縛りなし';
+                    chipBind.className = 'state-chip';
+                }
+
+                const chipStairs = document.getElementById('chip-stairs');
+                if (gameState.allowStairs) {
+                    chipStairs.textContent = '階段ON';
+                    chipStairs.className = 'state-chip stairs-on';
+                } else {
+                    chipStairs.textContent = '階段OFF';
+                    chipStairs.className = 'state-chip';
+                }
+
+                const chipHalfBind = document.getElementById('chip-half-bind');
+                if (gameState.allowHalfBind) {
+                    chipHalfBind.textContent = '片縛りON';
+                    chipHalfBind.className = 'state-chip half-bind-on';
+                } else {
+                    chipHalfBind.textContent = '片縛りOFF';
+                    chipHalfBind.className = 'state-chip';
+                }
+
+                const sInd = document.getElementById('strength-indicator');
+                sInd.textContent = gameState.isRevolution
+                    ? '強さ:2<A<K<Q<J<10<9<8<7<6<5<4<3<JKR'
+                    : '強さ:3<4<5<6<7<8<9<10<J<Q<K<A<2<JKR';
+                sInd.className = 'strength-indicator' + (gameState.isRevolution ? ' rev' : '');
+
+                renderAiEvalBar();
+                renderHistoryRow();
+
+                const turnPill = document.getElementById('table-turn-pill');
+                turnPill.textContent = gameState.phase === 'finished'
+                    ? '対局終了'
+                    : (isMyTurn ? 'あなたのターン！' : '相手のターン');
+                turnPill.className = 'table-turn-pill' + (isMyTurn ? ' my-turn' : '');
+
+                const lastActorEl = document.getElementById('table-last-actor');
+                if (gameState.lastActionText) {
+                    lastActorEl.textContent = gameState.lastActionText;
+                    lastActorEl.classList.remove('hidden');
+                } else {
+                    lastActorEl.classList.add('hidden');
+                }
+
+                const wrap = document.getElementById('table-cards-wrap');
+                if (gameState.field && gameState.field.cards && gameState.field.cards.length > 0) {
+                    wrap.innerHTML = gameState.field.cards.map(c => renderCardHtml(c, 'table', false, false, false)).join('');
+                } else {
+                    wrap.innerHTML = `<div class="table-empty-msg">場が流れています<br><span style="font-size:10px;opacity:0.85;">好きなカードを出せます</span></div>`;
+                }
+
+                document.getElementById('my-hand-label').textContent = `あなたの手札: ${myHand.length}枚`;
+                const playableIds = (showGuide && isMyTurn) ? getPlayableCardIds(myHand, gameState) : new Set();
+
+                const selectedCards = myHand.filter(c => selectedCardIds.has(c.id));
+                const check = selectedCards.length > 0 ? validatePlay(selectedCards, gameState) : { valid: false };
+                const guide = buildSelectionGuide(selectedCards, myHand, gameState, isMyTurn, check);
+                const hintEl = document.getElementById('selection-hint-label');
+                hintEl.textContent = guide.text;
+                hintEl.style.color = guide.color;
+
+                const handGrid = document.getElementById('hand-grid');
+                handGrid.innerHTML = myHand.map(c => {
+                    const sel = selectedCardIds.has(c.id);
+                    const isPlayable = showGuide && isMyTurn && playableIds.has(c.id);
+                    const isDimmed = showGuide && isMyTurn && !playableIds.has(c.id);
+                    return renderCardHtml(c, 'hand', sel, isPlayable, isDimmed);
+                }).join('');
+
+                handGrid.querySelectorAll('.hand-card').forEach(el => {
+                    el.addEventListener('click', () => {
+                        if (!isMyTurn) return;
+                        const id = el.dataset.cardId;
+                        if (selectedCardIds.has(id)) selectedCardIds.delete(id);
+                        else selectedCardIds.add(id);
+                        renderGameScreen();
+                    });
+                });
+
+                const playBtn = document.getElementById('btn-play-cards');
+                playBtn.textContent = `出す (${selectedCards.length}枚)`;
+                playBtn.disabled = !(isMyTurn && check.valid);
+
+                document.getElementById('btn-pass-turn').disabled = !(isMyTurn && gameState.field && gameState.field.cards.length > 0);
+                document.getElementById('btn-clear-sel').disabled = selectedCards.length === 0;
+
+                // クイックチャットバーは全モードで常に表示
+                document.getElementById('quick-chat-bar').classList.remove('hidden');
+
+                const isFin = gameState.phase === 'finished';
+                document.getElementById('btn-resign').classList.toggle('hidden', isFin);
+                document.getElementById('btn-show-result').classList.toggle('hidden', !isFin);
+            }
+
+            // =========================================================
+            // 7. プレイ実行（出す／パス／場流れ／革命／8切り／しばり／片縛り／階段／勝敗＋AI記録）
+            // =========================================================
+            function ensureHistoryArray() {
+                if (!Array.isArray(gameState.history)) gameState.history = [];
+                if (!Array.isArray(gameState.moveLog)) gameState.moveLog = [];
+            }
+
+            function executePlay(role, cards) {
+                if (!gameState || gameState.phase !== 'playing' || gameState.turn !== role) return false;
+                const check = validatePlay(cards, gameState);
+                if (!check.valid) return false;
+
+                ensureHistoryArray();
+                const oppRole = role === 'host' ? 'guest' : 'host';
+                const actorName = role === 'host' ? gameState.hostName : gameState.guestName;
+                const beforeHostRate = computeHostWinRate(gameState);
+                const allowHalfBind = Boolean(gameState.allowHalfBind);
+
+                const altCandidate = chooseAiPlay(gameState.hands[role] || [], gameState);
+                const hadAltText = altCandidate && altCandidate.map(c => c.id).sort().join(',') !== cards.map(c => c.id).sort().join(',')
+                    ? formatCardListShort(altCandidate)
+                    : '';
+
+                if (gameState.field && gameState.field.cards && gameState.field.cards.length > 0) {
+                    gameState.history.push({
+                        type: 'play',
+                        cards: gameState.field.cards.map(c => ({ ...c })),
+                        actor: gameState.field.owner || role
+                    });
+                }
+
+                const ids = new Set(cards.map(c => c.id));
+                gameState.hands[role] = gameState.hands[role].filter(c => !ids.has(c.id));
+                const isFinishMove = gameState.hands[role].length === 0;
+
+                let didBind = false;
+                if (!check.triggersEightCut && !isFinishMove) {
+                    const newBind = shouldTriggerBind(gameState.field, check, allowHalfBind);
+                    if (newBind) {
+                        if (allowHalfBind) {
+                            const merged = gameState.bindSuits
+                                ? normalizeSuits([...gameState.bindSuits, ...newBind])
+                                : newBind;
+                            if (!gameState.bindSuits || merged.length > gameState.bindSuits.length) {
+                                gameState.bindSuits = merged;
+                                didBind = true;
+                                showToast(`🔒 片縛り発生！（${formatSuits(merged)}を含む手のみ）`, 'warning');
+                            }
+                        } else if (!gameState.bindSuits) {
+                            gameState.bindSuits = newBind;
+                            didBind = true;
+                            showToast(`🔒 しばり発生！（${formatSuits(newBind)}のみ）`, 'warning');
+                        }
+                    }
+                }
+
+                let didRev = false;
+                if (check.triggersRevolution) {
+                    gameState.isRevolution = !gameState.isRevolution;
+                    didRev = true;
+                    playSoundEffect('revolution');
+                    triggerTableFlash(true);
+                    showToast(gameState.isRevolution ? '🔄 革命発生！強さが逆転！' : '🔄 革命返し！通常に戻った！', 'warning');
+                } else {
+                    playSoundEffect('play');
+                }
+
+                const newField = {
+                    cards,
+                    rank: check.effectiveRank,
+                    minRank: check.minRank,
+                    maxRank: check.maxRank,
+                    isStairs: check.isStairs,
+                    count: check.count,
+                    jokerCount: check.jokerCount,
+                    suitSet: check.suitSet,
+                    owner: role
+                };
+
+                if (isFinishMove) {
+                    const foul = isFoulFinish(cards, gameState.isRevolution, check);
+                    gameState.field = newField;
+                    const winnerRole = foul ? oppRole : role;
+                    const afterHostRate = winnerRole === 'host' ? 100 : 0;
+
+                    gameState.moveLog.push(evaluateMoveEntry({
+                        role,
+                        actorName,
+                        actionType: foul ? 'foul' : 'finish',
+                        cards,
+                        check,
+                        beforeHostRate,
+                        afterHostRate,
+                        didBind: false,
+                        didRev,
+                        didEightCut: check.triggersEightCut,
+                        foulReason: foul || '',
+                        hadAlternativePlay: ''
+                    }));
+                    gameState.currentHostWinRate = afterHostRate;
+
+                    if (foul) {
+                        finishMatch(oppRole, `${actorName}が反則上がり（${foul}）`);
+                    } else {
+                        finishMatch(role, `${actorName}が手札を出し切りました！`);
+                    }
+                    return true;
+                }
+
+                let didEightCut = false;
+                if (check.triggersEightCut) {
+                    didEightCut = true;
+                    gameState.history.push({
+                        type: 'play',
+                        cards: cards.map(c => ({ ...c })),
+                        actor: role
+                    });
+                    gameState.history.push({
+                        type: 'clear',
+                        reason: '8切り'
+                    });
+                    gameState.field = null;
+                    gameState.bindSuits = null;
+                    gameState.turn = role;
+                    gameState.lastActionText = `${actorName}: 8切り！`;
+                    playSoundEffect('clear');
+                    triggerTableFlash(false);
+                    showToast('✂ 8切り！場が流れてもう一度！', 'success');
+                } else {
+                    gameState.field = newField;
+                    gameState.turn = oppRole;
+                    gameState.lastActionText = check.isStairs
+                        ? `${actorName}: 階段${cards.length}枚`
+                        : `${actorName}: ${cards.length}枚出し`;
+                }
+
+                const afterHostRate = computeHostWinRate(gameState);
+                gameState.currentHostWinRate = afterHostRate;
+                gameState.moveLog.push(evaluateMoveEntry({
+                    role,
+                    actorName,
+                    actionType: 'play',
+                    cards,
+                    check,
+                    beforeHostRate,
+                    afterHostRate,
+                    didBind,
+                    didRev,
+                    didEightCut,
+                    foulReason: '',
+                    hadAlternativePlay: hadAltText
+                }));
+
+                if (role === myRole) selectedCardIds.clear();
+                syncAndRender();
+                scheduleAiIfNeeded();
+                return true;
+            }
+
+            function executePass(role) {
+                if (!gameState || gameState.phase !== 'playing' || gameState.turn !== role) return;
+                if (!gameState.field) return;
+
+                ensureHistoryArray();
+                const oppRole = role === 'host' ? 'guest' : 'host';
+                const actorName = role === 'host' ? gameState.hostName : gameState.guestName;
+                const beforeHostRate = computeHostWinRate(gameState);
+                const altCandidate = chooseAiPlay(gameState.hands[role] || [], gameState);
+                const hadAltText = altCandidate ? formatCardListShort(altCandidate) : '';
+
+                playSoundEffect('pass');
+
+                if (gameState.field.cards && gameState.field.cards.length > 0) {
+                    gameState.history.push({
+                        type: 'play',
+                        cards: gameState.field.cards.map(c => ({ ...c })),
+                        actor: gameState.field.owner || oppRole
+                    });
+                }
+                gameState.history.push({
+                    type: 'clear',
+                    reason: 'パス流し'
+                });
+
+                gameState.field = null;
+                gameState.bindSuits = null;
+                gameState.turn = oppRole;
+                gameState.lastActionText = `${actorName}: パス（場流れ）`;
+                showToast(`${actorName}がパス！場が流れました`, 'info');
+
+                const afterHostRate = computeHostWinRate(gameState);
+                gameState.currentHostWinRate = afterHostRate;
+                gameState.moveLog.push(evaluateMoveEntry({
+                    role,
+                    actorName,
+                    actionType: 'pass',
+                    cards: [],
+                    check: null,
+                    beforeHostRate,
+                    afterHostRate,
+                    didBind: false,
+                    didRev: false,
+                    didEightCut: false,
+                    foulReason: '',
+                    hadAlternativePlay: hadAltText
+                }));
+
+                if (role === myRole) selectedCardIds.clear();
+
+                syncAndRender();
+                scheduleAiIfNeeded();
+            }
+
+            function finishMatch(winnerRole, reason) {
+                clearTimeout(aiTurnTimer);
+                gameState.phase = 'finished';
+                gameState.winner = winnerRole;
+                gameState.winReason = reason;
+                gameState.currentHostWinRate = winnerRole === 'host' ? 100 : 0;
+                selectedCardIds.clear();
+
+                const isWin = winnerRole === myRole;
+                playSoundEffect(isWin ? 'win' : 'lose');
+                syncAndRender();
+                showResultModal();
+            }
+
+            function showResultModal() {
+                if (!gameState) return;
+                const isWin = gameState.winner === myRole;
+                const frame = document.getElementById('result-modal-frame');
+                frame.className = 'result-frame' + (isWin ? '' : ' defeat');
+                document.getElementById('result-badge').textContent = isWin ? '★ VICTORY ★' : 'DEFEAT...';
+                document.getElementById('result-badge').style.color = isWin ? '#fde047' : '#fda4af';
+                document.getElementById('result-title').textContent = isWin ? 'あなたの勝利！' : '惜敗…次はリベンジ！';
+                document.getElementById('result-reason').textContent = gameState.winReason;
+
+                const oppRole = myRole === 'host' ? 'guest' : 'host';
+                document.getElementById('result-me-name').textContent = myRole === 'host' ? gameState.hostName : gameState.guestName;
+                document.getElementById('result-opp-name').textContent = oppRole === 'host' ? gameState.hostName : gameState.guestName;
+
+                const mp = document.getElementById('result-me-pill');
+                const op = document.getElementById('result-opp-pill');
+                mp.textContent = isWin ? '🏆 WIN' : 'LOSE';
+                mp.className = 'result-outcome-pill ' + (isWin ? 'win' : 'lose');
+                op.textContent = isWin ? 'LOSE' : '🏆 WIN';
+                op.className = 'result-outcome-pill ' + (isWin ? 'lose' : 'win');
+
+                document.getElementById('ai-rematch-panel').classList.toggle('hidden', playMode !== 'ai');
+                document.getElementById('online-rematch-panel').classList.toggle('hidden', playMode !== 'online');
+                document.getElementById('resultModal').classList.remove('hidden');
+            }
+
+            // =========================================================
+            // 7.5 AI対局振り返り解説モーダルの描画
+            // =========================================================
+            function openReviewModal() {
+                if (!gameState) return;
+                document.getElementById('resultModal').classList.add('hidden');
+                document.getElementById('reviewModal').classList.remove('hidden');
+                const log = Array.isArray(gameState.moveLog) ? gameState.moveLog : [];
+                reviewIndex = log.length > 0 ? log.length - 1 : 0;
+                renderReviewModal();
+            }
+
+            function renderReviewModal() {
+                const log = Array.isArray(gameState.moveLog) ? gameState.moveLog : [];
+                const svg = document.getElementById('review-chart-svg');
+                const total = log.length;
+
+                if (total === 0) {
+                    svg.innerHTML = `<text x="230" y="75" text-anchor="middle" fill="#64748b" font-size="13" font-weight="bold">記録された手番データがありません</text>`;
+                    document.getElementById('review-step-counter').textContent = '0 / 0';
+                    document.getElementById('review-move-text').textContent = '-';
+                    document.getElementById('review-reason-box').textContent = '対局が進行してから振り返りを確認できます。';
+                    document.getElementById('review-alt-box').classList.add('hidden');
+                    document.getElementById('review-mistake-list').innerHTML = `<div class="mistake-empty">対象データがありません</div>`;
+                    return;
+                }
+
+                reviewIndex = Math.max(0, Math.min(total - 1, reviewIndex));
+
+                const W = 460;
+                const H = 150;
+                const padL = 28;
+                const padR = 12;
+                const padT = 14;
+                const padB = 18;
+                const plotW = W - padL - padR;
+                const plotH = H - padT - padB;
+
+                const xFor = (i) => total === 1 ? padL + plotW / 2 : padL + (i / (total - 1)) * plotW;
+                const yFor = (pct) => padT + ((100 - pct) / 100) * plotH;
+
+                const points = log.map((entry, idx) => {
+                    const myPct = winRateForRole(entry.afterHostRate, myRole);
+                    return { idx, x: xFor(idx), y: yFor(myPct), pct: myPct, entry };
+                });
+
+                const polylinePoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+                const gridLines = `
+                    <line x1="${padL}" y1="${yFor(100)}" x2="${W - padR}" y2="${yFor(100)}" stroke="#1e293b" stroke-width="1" />
+                    <line x1="${padL}" y1="${yFor(50)}" x2="${W - padR}" y2="${yFor(50)}" stroke="#475569" stroke-width="1" stroke-dasharray="4 4" />
+                    <line x1="${padL}" y1="${yFor(0)}" x2="${W - padR}" y2="${yFor(0)}" stroke="#1e293b" stroke-width="1" />
+                    <text x="4" y="${yFor(100) + 4}" fill="#34d399" font-size="9" font-weight="bold">100</text>
+                    <text x="8" y="${yFor(50) + 3}" fill="#94a3b8" font-size="9" font-weight="bold">50</text>
+                    <text x="14" y="${yFor(0) + 3}" fill="#fb7185" font-size="9" font-weight="bold">0</text>
+                `;
+
+                const dots = points.map(p => {
+                    const isSelected = p.idx === reviewIndex;
+                    const rank = p.entry.evalRank;
+                    let fill = '#38bdf8';
+                    if (rank === 'blunder' || rank === 'inaccuracy') fill = '#f43f5e';
+                    else if (rank === 'best' || rank === 'good' || rank === 'win') fill = '#10b981';
+                    if (isSelected) fill = '#fde047';
+                    const r = isSelected ? 6.5 : 4;
+                    const stroke = isSelected ? '#0f172a' : 'rgba(2,6,23,0.85)';
+                    return `<circle class="rev-dot" data-idx="${p.idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${isSelected ? 2 : 1.2}" style="cursor:pointer;"></circle>`;
+                }).join('');
+
+                svg.innerHTML = `
+                    ${gridLines}
+                    <polyline points="${polylinePoints}" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+                    ${dots}
+                `;
+
+                svg.querySelectorAll('.rev-dot').forEach(el => {
+                    el.addEventListener('click', () => {
+                        reviewIndex = parseInt(el.dataset.idx, 10) || 0;
+                        renderReviewModal();
+                    });
+                });
+
+                document.getElementById('review-step-counter').textContent = `${reviewIndex + 1} / ${total}`;
+                document.getElementById('btn-rev-first').disabled = reviewIndex === 0;
+                document.getElementById('btn-rev-prev').disabled = reviewIndex === 0;
+                document.getElementById('btn-rev-next').disabled = reviewIndex === total - 1;
+                document.getElementById('btn-rev-last').disabled = reviewIndex === total - 1;
+
+                const cur = log[reviewIndex];
+                const isMe = cur.role === myRole;
+                const beforeMe = winRateForRole(cur.beforeHostRate, myRole);
+                const afterMe = winRateForRole(cur.afterHostRate, myRole);
+
+                const actorTag = document.getElementById('review-actor-tag');
+                actorTag.textContent = `${isMe ? '自分' : '相手'}: ${cur.actorName}`;
+                actorTag.className = `review-actor-tag ${isMe ? 'me' : 'opp'}`;
+
+                document.getElementById('review-turn-num').textContent = `第${reviewIndex + 1}手`;
+                document.getElementById('review-move-text').textContent = cur.moveText;
+
+                const revPill = document.getElementById('review-eval-pill');
+                revPill.textContent = cur.evalLabel;
+                revPill.className = `eval-pill ${cur.evalRank}`;
+
+                document.getElementById('review-rate-row').innerHTML = `自分の勝率推移: <b>${beforeMe}% → ${afterMe}%</b>`;
+                document.getElementById('review-reason-box').textContent = cur.reason;
+
+                const altBox = document.getElementById('review-alt-box');
+                if (cur.altText) {
+                    altBox.textContent = cur.altText;
+                    altBox.classList.remove('hidden');
+                } else {
+                    altBox.classList.add('hidden');
+                }
+
+                const mistakes = log
+                    .map((entry, idx) => ({ entry, idx }))
+                    .filter(item => item.entry.role === myRole && (item.entry.evalRank === 'blunder' || item.entry.evalRank === 'inaccuracy'));
+
+                document.getElementById('review-mistake-count').textContent = `${mistakes.length}件`;
+                const listEl = document.getElementById('review-mistake-list');
+
+                if (mistakes.length === 0) {
+                    listEl.innerHTML = `<div class="mistake-empty">悪手・疑問手はありませんでした！素晴らしい対局です！</div>`;
+                } else {
+                    listEl.innerHTML = mistakes.map(({ entry, idx }) => `
+                        <button type="button" class="mistake-item" data-jump-idx="${idx}">
+                            <div class="mistake-item-left">
+                                <div class="mistake-item-title">第${idx + 1}手：${entry.moveText}</div>
+                                <div class="mistake-item-desc">${entry.reason}</div>
+                            </div>
+                            <span class="eval-pill ${entry.evalRank}">${entry.evalLabel}</span>
+                        </button>
+                    `).join('');
+
+                    listEl.querySelectorAll('.mistake-item').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            reviewIndex = parseInt(btn.dataset.jumpIdx, 10) || 0;
+                            renderReviewModal();
+                        });
+                    });
+                }
+            }
+
+            function scheduleAiIfNeeded() {
+                clearTimeout(aiTurnTimer);
+                if (playMode !== 'ai' || !gameState || gameState.phase !== 'playing') return;
+                if (gameState.turn !== 'guest') return;
+                aiTurnTimer = setTimeout(() => {
+                    if (!gameState || gameState.phase !== 'playing' || gameState.turn !== 'guest') return;
+                    const play = chooseAiPlay(gameState.hands.guest, gameState);
+                    if (play) executePlay('guest', play);
+                    else executePass('guest');
+                }, 850);
+            }
+
+            // =========================================================
+            // 8. P2P通信（PeerJS）
+            // =========================================================
+            function sendPacket(payload) {
+                if (playMode === 'online' && conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            }
+
+            function syncAndRender() {
+                saveSession();
+                if (playMode === 'online') {
+                    sendPacket({ type: 'SYNC_STATE', state: gameState });
+                }
+                renderCurrentScreen();
+            }
+
+            function cleanupPeer() {
+                if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+                if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+                if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+            }
+
+            function initHostPeer(roomId) {
+                if (typeof Peer === 'undefined') {
+                    showToast('通信ライブラリ読み込み中です', 'warning');
+                    return;
+                }
+                cleanupPeer();
+                currentRoomId = roomId;
+                document.getElementById('header-room-id').textContent = roomId;
+                document.getElementById('waiting-room-id').textContent = roomId;
+                peer = new Peer(PEER_PREFIX + roomId, PEER_CONFIG);
+
+                peer.on('open', () => {
+                    setConnectionBadge('waiting', '接続待ち');
+                    heartbeatTimer = setInterval(() => {
+                        if (conn && conn.open) sendPacket({ type: 'PING' });
+                    }, 3000);
+                });
+
+                peer.on('connection', (incoming) => {
+                    if (conn && conn.open && conn.peer !== incoming.peer) {
+                        incoming.on('open', () => {
+                            try { incoming.send({ type: 'ROOM_FULL' }); incoming.close(); } catch (e) {}
+                        });
+                        return;
+                    }
+                    setupConnHandlers(incoming);
+                });
+
+                peer.on('error', (err) => {
+                    if (err.type === 'unavailable-id') {
+                        initHostPeer(generateSecureRoomId());
+                    }
+                });
+            }
+
+            function initGuestPeer(roomId) {
+                if (typeof Peer === 'undefined') {
+                    showToast('通信ライブラリ読み込み中です', 'warning');
+                    return;
+                }
+                cleanupPeer();
+                currentRoomId = roomId;
+                document.getElementById('header-room-id').textContent = roomId;
+                document.getElementById('waiting-room-id').textContent = roomId;
+                peer = new Peer(PEER_CONFIG);
+
+                peer.on('open', () => {
+                    const out = peer.connect(PEER_PREFIX + roomId, { reliable: true });
+                    setupConnHandlers(out);
+                });
+            }
+
+            function setupConnHandlers(c) {
+                conn = c;
+                c.on('open', () => {
+                    setConnectionBadge('connected', gameState && gameState.phase === 'playing' ? '対戦中' : '相手入室済み');
+                    if (!isHost) {
+                        sendPacket({ type: 'HELLO_GUEST', name: myNickName });
+                    } else if (gameState) {
+                        sendPacket({ type: 'SYNC_STATE', state: gameState });
+                    }
+                });
+                c.on('data', handleIncomingData);
+                c.on('close', () => {
+                    if (intentionalLeave) return;
+                    setConnectionBadge('waiting', '接続待ち');
+                    renderCurrentScreen();
+                });
+            }
+
+            function handleIncomingData(data) {
+                if (!data || typeof data !== 'object') return;
+                if (data.type === 'PING') { sendPacket({ type: 'PONG' }); return; }
+                if (data.type === 'ROOM_FULL') {
+                    showToast('このルームは満員です', 'error');
+                    forceLeaveToLobby();
+                    return;
+                }
+                if (data.type === 'PEER_LEFT') {
+                    showToast('相手が退出しました', 'warning');
+                    forceLeaveToLobby();
+                    return;
+                }
+                if (data.type === 'HELLO_GUEST' && isHost && gameState) {
+                    gameState.guestName = sanitizeName(data.name, 'ゲスト');
+                    showToast(`${gameState.guestName} が入室しました！`, 'success');
+                    playSoundEffect('chat');
+                    syncAndRender();
+                    return;
+                }
+                if (data.type === 'UPDATE_NAME' && gameState) {
+                    if (data.role === 'host') gameState.hostName = sanitizeName(data.name, gameState.hostName);
+                    else gameState.guestName = sanitizeName(data.name, gameState.guestName);
+                    if (isHost) syncAndRender();
+                    else renderCurrentScreen();
+                    return;
+                }
+                if (data.type === 'READY' && gameState) {
+                    if (gameState.phase === 'finished') {
+                        peerNextWaiting = true;
+                        peerNextReady = Boolean(data.ready);
+                        document.getElementById('rematch-sync-status').classList.remove('hidden');
+                        if (localNextReady && peerNextReady && isHost) {
+                            startNextOnlineMatch();
+                            return;
+                        }
+                        renderCurrentScreen();
+                        return;
+                    }
+                    if (isHost) {
+                        if (data.role === 'host') gameState.hostReady = Boolean(data.ready);
+                        else gameState.guestReady = Boolean(data.ready);
+                        if (gameState.hostReady && gameState.guestReady && gameState.guestName !== '待機中...') {
+                            gameState.phase = 'playing';
+                            showToast('対戦スタート！', 'success');
+                        }
+                        syncAndRender();
+                    }
+                    return;
+                }
+                if (data.type === 'SYNC_STATE' && data.state) {
+                    const prevPhase = gameState ? gameState.phase : null;
+                    gameState = data.state;
+                    if (!Array.isArray(gameState.history)) gameState.history = [];
+                    if (!Array.isArray(gameState.moveLog)) gameState.moveLog = [];
+                    if (typeof gameState.allowStairs !== 'boolean') gameState.allowStairs = false;
+                    if (typeof gameState.allowHalfBind !== 'boolean') gameState.allowHalfBind = false;
+                    if (!Array.isArray(gameState.bindSuits)) gameState.bindSuits = null;
+                    if (prevPhase !== 'playing' && gameState.phase === 'playing') {
+                        localNextWaiting = false;
+                        peerNextWaiting = false;
+                        localNextReady = false;
+                        peerNextReady = false;
+                        selectedCardIds.clear();
+                        lastHistoryLength = 0;
+                        document.getElementById('resultModal').classList.add('hidden');
+                        document.getElementById('reviewModal').classList.add('hidden');
+                    }
+                    if (gameState.phase === 'finished' && prevPhase !== 'finished') {
+                        showResultModal();
+                    }
+                    renderCurrentScreen();
+                    return;
+                }
+                if (data.type === 'CHAT') {
+                    const now = Date.now();
+                    receivedChatTimestamps = receivedChatTimestamps.filter(t => now - t < 10000);
+                    if (receivedChatTimestamps.length >= 6) return;
+
+                    const txt = typeof data.text === 'string' ? data.text.trim() : '';
+                    if (!txt || txt.length > 20 || !ALLOWED_CHAT_MESSAGES.has(txt)) return;
+
+                    receivedChatTimestamps.push(now);
+                    playSoundEffect('chat');
+                    showChatBubble(true, txt);
+                }
+            }
+
+            function startNextOnlineMatch() {
+                if (!isHost || !gameState) return;
+                gameState = buildInitialMatchState(
+                    gameState.hostName,
+                    gameState.guestName,
+                    'playing',
+                    gameState.allowStairs,
+                    gameState.allowHalfBind
+                );
+                gameState.hostReady = true;
+                gameState.guestReady = true;
+                localNextWaiting = false;
+                peerNextWaiting = false;
+                localNextReady = false;
+                peerNextReady = false;
+                selectedCardIds.clear();
+                document.getElementById('resultModal').classList.add('hidden');
+                document.getElementById('reviewModal').classList.add('hidden');
+                syncAndRender();
+                showToast('次戦スタート！', 'success');
+            }
+
+            // =========================================================
+            // 9. コピー・招待・遷移フロー
+            // =========================================================
+            function getShareInviteUrl() {
+                const url = new URL(window.location.href);
+                if (currentRoomId) url.searchParams.set('room', currentRoomId);
+                return url.toString();
+            }
+
+            function copyText(text, msg) {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => showToast(msg, 'success')).catch(() => fallbackCopy(text, msg));
+                } else {
+                    fallbackCopy(text, msg);
+                }
+            }
+            function fallbackCopy(text, msg) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); showToast(msg, 'success'); } catch (e) {}
+                document.body.removeChild(ta);
+            }
+
+            function createRoomFlow() {
+                getAudioContext();
+                playMode = 'online';
+                isHost = true;
+                myRole = 'host';
+                myNickName = getPlayerNameInput();
+                const roomId = generateSecureRoomId();
+                gameState = buildInitialMatchState(myNickName, '待機中...', 'waiting', lobbyAllowStairs, lobbyAllowHalfBind);
+                renderCurrentScreen();
+                initHostPeer(roomId);
+                showToast(`ルームID: ${roomId} を作成しました`, 'success');
+            }
+
+            function joinRoomFlow(rawId) {
+                getAudioContext();
+                const id = sanitizeRoomId(rawId);
+                if (id.length < 4) { showToast('有効なルームIDを入力してください', 'warning'); return; }
+                playMode = 'online';
+                isHost = false;
+                myRole = 'guest';
+                myNickName = getPlayerNameInput();
+                gameState = buildInitialMatchState('ホスト', myNickName, 'waiting', lobbyAllowStairs, lobbyAllowHalfBind);
+                renderCurrentScreen();
+                initGuestPeer(id);
+            }
+
+            function startAiMode() {
+                getAudioContext();
+                cleanupPeer();
+                clearSession();
+                playMode = 'ai';
+                isHost = true;
+                myRole = 'host';
+                myNickName = getPlayerNameInput();
+                selectedCardIds.clear();
+                gameState = buildInitialMatchState(myNickName, '大富豪AI', 'playing', lobbyAllowStairs, lobbyAllowHalfBind);
+                document.getElementById('resultModal').classList.add('hidden');
+                document.getElementById('reviewModal').classList.add('hidden');
+                renderCurrentScreen();
+                showToast(`AI対戦を開始（階段${lobbyAllowStairs ? 'ON' : 'OFF'} / 片縛り${lobbyAllowHalfBind ? 'ON' : 'OFF'}）`, 'info');
+            }
+
+            function forceLeaveToLobby() {
+                intentionalLeave = true;
+                clearTimeout(aiTurnTimer);
+                if (playMode === 'online' && conn && conn.open) sendPacket({ type: 'PEER_LEFT' });
+                cleanupPeer();
+                clearSession();
+                gameState = null;
+                currentRoomId = '';
+                lastHistoryLength = 0;
+                selectedCardIds.clear();
+                localNextWaiting = peerNextWaiting = localNextReady = peerNextReady = false;
+                document.getElementById('leave-modal').classList.add('hidden');
+                document.getElementById('resign-modal').classList.add('hidden');
+                document.getElementById('sns-invite-modal').classList.add('hidden');
+                document.getElementById('resultModal').classList.add('hidden');
+                document.getElementById('reviewModal').classList.add('hidden');
+                intentionalLeave = false;
+                switchView('lobby');
+            }
+
+            // =========================================================
+            // 10. イベント登録＆起動
+            // =========================================================
+            function bindEvents() {
+                document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+                    soundEnabled = !soundEnabled;
+                    document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+                    document.getElementById('sound-label').textContent = soundEnabled ? '音ON' : '音OFF';
+                });
+
+                document.getElementById('btn-lobby-stairs-on').addEventListener('click', () => {
+                    lobbyAllowStairs = true;
+                    updateLobbyStairsUI();
+                });
+                document.getElementById('btn-lobby-stairs-off').addEventListener('click', () => {
+                    lobbyAllowStairs = false;
+                    updateLobbyStairsUI();
+                });
+
+                document.getElementById('btn-lobby-half-bind-on').addEventListener('click', () => {
+                    lobbyAllowHalfBind = true;
+                    updateLobbyHalfBindUI();
+                });
+                document.getElementById('btn-lobby-half-bind-off').addEventListener('click', () => {
+                    lobbyAllowHalfBind = false;
+                    updateLobbyHalfBindUI();
+                });
+
+                document.getElementById('btn-wait-stairs-on').addEventListener('click', () => {
+                    if (!isHost || !gameState) return;
+                    gameState.allowStairs = true;
+                    lobbyAllowStairs = true;
+                    updateLobbyStairsUI();
+                    syncAndRender();
+                });
+                document.getElementById('btn-wait-stairs-off').addEventListener('click', () => {
+                    if (!isHost || !gameState) return;
+                    gameState.allowStairs = false;
+                    lobbyAllowStairs = false;
+                    updateLobbyStairsUI();
+                    syncAndRender();
+                });
+
+                document.getElementById('btn-wait-half-bind-on').addEventListener('click', () => {
+                    if (!isHost || !gameState) return;
+                    gameState.allowHalfBind = true;
+                    lobbyAllowHalfBind = true;
+                    updateLobbyHalfBindUI();
+                    syncAndRender();
+                });
+                document.getElementById('btn-wait-half-bind-off').addEventListener('click', () => {
+                    if (!isHost || !gameState) return;
+                    gameState.allowHalfBind = false;
+                    lobbyAllowHalfBind = false;
+                    updateLobbyHalfBindUI();
+                    syncAndRender();
+                });
+
+                document.getElementById('btn-create-room').addEventListener('click', createRoomFlow);
+                document.getElementById('btn-join-room').addEventListener('click', () => joinRoomFlow(document.getElementById('input-room-id').value));
+                document.getElementById('btn-ai-mode').addEventListener('click', startAiMode);
+
+                const copyLink = () => copyText(getShareInviteUrl(), '招待リンクをコピーしました！');
+                document.getElementById('btn-copy-link').addEventListener('click', copyLink);
+                document.getElementById('btn-header-copy-room').addEventListener('click', copyLink);
+                document.getElementById('btn-copy-id').addEventListener('click', () => copyText(currentRoomId, `ID「${currentRoomId}」をコピーしました`));
+
+                document.getElementById('btn-invite-sns').addEventListener('click', () => {
+                    const url = getShareInviteUrl();
+                    const text = `【HYPER DAIFUGO】大富豪で1vs1対戦しよう！\nルームID: ${currentRoomId}\n👇タップして即参加`;
+                    const full = `${text}\n${url}`;
+                    document.getElementById('btn-sns-direct-line').href = `https://line.me/R/share?text=${encodeURIComponent(full)}`;
+                    document.getElementById('btn-sns-direct-x').href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+                    document.getElementById('sns-invite-modal').classList.remove('hidden');
+                });
+                document.getElementById('btn-sns-copy-all').addEventListener('click', () => {
+                    const url = getShareInviteUrl();
+                    copyText(`【HYPER DAIFUGO】大富豪で1vs1対戦しよう！\nルームID: ${currentRoomId}\n${url}`, '招待文＋URLをコピーしました');
+                    document.getElementById('sns-invite-modal').classList.add('hidden');
+                });
+                document.getElementById('btn-close-sns-modal').addEventListener('click', () => document.getElementById('sns-invite-modal').classList.add('hidden'));
+
+                document.getElementById('btn-waiting-name-edit').addEventListener('click', () => {
+                    const next = sanitizeName(document.getElementById('input-waiting-name').value, myNickName);
+                    myNickName = next;
+                    if (myRole === 'host') gameState.hostName = next;
+                    else gameState.guestName = next;
+                    sendPacket({ type: 'UPDATE_NAME', role: myRole, name: next });
+                    renderWaitingRoom();
+                    showToast(`名前を「${next}」に変更しました`, 'success');
+                });
+
+                document.getElementById('btn-toggle-ready').addEventListener('click', () => {
+                    if (!gameState) return;
+                    if (gameState.phase === 'finished' && localNextWaiting) {
+                        localNextReady = !localNextReady;
+                        sendPacket({ type: 'READY', role: myRole, ready: localNextReady });
+                        if (localNextReady && peerNextReady && isHost) startNextOnlineMatch();
+                        else renderWaitingRoom();
+                        return;
+                    }
+                    const nextReady = !(myRole === 'host' ? gameState.hostReady : gameState.guestReady);
+                    if (myRole === 'host') gameState.hostReady = nextReady;
+                    else gameState.guestReady = nextReady;
+
+                    if (isHost) {
+                        if (gameState.hostReady && gameState.guestReady && gameState.guestName !== '待機中...') {
+                            gameState.phase = 'playing';
+                            showToast('対戦スタート！', 'success');
+                        }
+                        syncAndRender();
+                    } else {
+                        sendPacket({ type: 'READY', role: myRole, ready: nextReady });
+                        renderWaitingRoom();
+                    }
+                });
+
+                document.getElementById('btn-play-cards').addEventListener('click', () => {
+                    if (!gameState) return;
+                    const hand = gameState.hands[myRole] || [];
+                    const cards = hand.filter(c => selectedCardIds.has(c.id));
+                    executePlay(myRole, cards);
+                });
+                document.getElementById('btn-pass-turn').addEventListener('click', () => executePass(myRole));
+                document.getElementById('btn-clear-sel').addEventListener('click', () => {
+                    selectedCardIds.clear();
+                    renderGameScreen();
+                });
+
+                document.getElementById('btn-toggle-guide').addEventListener('click', () => {
+                    showGuide = !showGuide;
+                    const btn = document.getElementById('btn-toggle-guide');
+                    btn.textContent = showGuide ? '💡 ガイドON' : '💡 ガイドOFF';
+                    btn.classList.toggle('guide-off', !showGuide);
+                    if (gameState) renderGameScreen();
+                });
+
+                document.querySelectorAll('.quick-msg-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const txt = btn.textContent.trim();
+                        if (!ALLOWED_CHAT_MESSAGES.has(txt)) return;
+
+                        const now = Date.now();
+                        if (now - lastChatSentAt < 1000) {
+                            showToast('少し待ってから送信してください', 'warning');
+                            return;
+                        }
+                        sentChatTimestamps = sentChatTimestamps.filter(t => now - t < 10000);
+                        if (sentChatTimestamps.length >= 4) {
+                            showToast('連続送信の制限中です（10秒間に4回まで）', 'warning');
+                            return;
+                        }
+
+                        lastChatSentAt = now;
+                        sentChatTimestamps.push(now);
+                        playSoundEffect('chat');
+                        showChatBubble(false, txt);
+                        if (playMode === 'online') {
+                            sendPacket({ type: 'CHAT', text: txt });
+                        }
+                    });
+                });
+
+                const openLeave = () => document.getElementById('leave-modal').classList.remove('hidden');
+                document.getElementById('btn-leave-room').addEventListener('click', openLeave);
+                document.getElementById('btn-waiting-leave').addEventListener('click', openLeave);
+                document.getElementById('btn-game-leave').addEventListener('click', openLeave);
+                document.getElementById('btn-result-lobby').addEventListener('click', openLeave);
+                document.getElementById('btn-cancel-leave').addEventListener('click', () => document.getElementById('leave-modal').classList.add('hidden'));
+                document.getElementById('btn-confirm-leave').addEventListener('click', forceLeaveToLobby);
+
+                document.getElementById('btn-resign').addEventListener('click', () => document.getElementById('resign-modal').classList.remove('hidden'));
+                document.getElementById('btn-cancel-resign').addEventListener('click', () => document.getElementById('resign-modal').classList.add('hidden'));
+                document.getElementById('btn-confirm-resign').addEventListener('click', () => {
+                    document.getElementById('resign-modal').classList.add('hidden');
+                    if (!gameState || gameState.phase !== 'playing') return;
+                    const opp = myRole === 'host' ? 'guest' : 'host';
+                    finishMatch(opp, `${myRole === 'host' ? gameState.hostName : gameState.guestName}が投了しました`);
+                });
+                document.getElementById('btn-show-result').addEventListener('click', showResultModal);
+
+                document.getElementById('btn-open-review').addEventListener('click', openReviewModal);
+                document.getElementById('btn-close-review').addEventListener('click', () => {
+                    document.getElementById('reviewModal').classList.add('hidden');
+                    document.getElementById('resultModal').classList.remove('hidden');
+                });
+                document.getElementById('btn-rev-first').addEventListener('click', () => { reviewIndex = 0; renderReviewModal(); });
+                document.getElementById('btn-rev-prev').addEventListener('click', () => { reviewIndex = Math.max(0, reviewIndex - 1); renderReviewModal(); });
+                document.getElementById('btn-rev-next').addEventListener('click', () => {
+                    const max = Math.max(0, (gameState && gameState.moveLog ? gameState.moveLog.length : 1) - 1);
+                    reviewIndex = Math.min(max, reviewIndex + 1);
+                    renderReviewModal();
+                });
+                document.getElementById('btn-rev-last').addEventListener('click', () => {
+                    reviewIndex = Math.max(0, (gameState && gameState.moveLog ? gameState.moveLog.length : 1) - 1);
+                    renderReviewModal();
+                });
+
+                document.getElementById('btn-ai-rematch-now').addEventListener('click', startAiMode);
+                document.getElementById('btn-start-next-match').addEventListener('click', () => {
+                    localNextWaiting = true;
+                    localNextReady = false;
+                    document.getElementById('resultModal').classList.add('hidden');
+                    sendPacket({ type: 'READY', role: myRole, ready: false });
+                    renderCurrentScreen();
+                });
+            }
+
+            function bootstrap() {
+                updateLobbyStairsUI();
+                updateLobbyHalfBindUI();
+                bindEvents();
+                const params = new URLSearchParams(window.location.search);
+                const urlRoom = sanitizeRoomId(params.get('room'));
+                if (urlRoom && urlRoom.length >= 4) {
+                    document.getElementById('input-room-id').value = urlRoom;
+                    joinRoomFlow(urlRoom);
+                    return;
+                }
+                switchView('lobby');
+            }
+
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrap);
+            else bootstrap();
+        })();
+    </script>
+</body>
+</html>
