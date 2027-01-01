@@ -3811,12 +3811,8 @@
                 lastPongAt = Date.now();
                 healthCheckTimer = setInterval(() => {
                     if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
-                    if (!conn || !conn.open) {
-                        if (!isHost && !isReconnecting) scheduleGuestReconnect();
-                        return;
-                    }
                     const elapsed = Date.now() - lastPongAt;
-                    if (elapsed > RECONNECT_TIMEOUT_MS + HEARTBEAT_INTERVAL_MS) {
+                    if (!conn || !conn.open || elapsed > RECONNECT_TIMEOUT_MS + HEARTBEAT_INTERVAL_MS) {
                         triggerAutoReconnect();
                     }
                 }, HEALTH_CHECK_INTERVAL_MS);
@@ -3830,18 +3826,41 @@
                 clearTimeout(reconnectTimeoutTimer);
                 reconnectTimeoutTimer = setTimeout(() => {
                     isReconnecting = false;
+                    if (playMode === 'online' && !intentionalLeave && currentRoomId && isHost) {
+                        if (!conn || !conn.open || (Date.now() - lastPongAt >= RECONNECT_TIMEOUT_MS)) {
+                            initHostPeer(currentRoomId, 0);
+                        }
+                    }
                 }, RECONNECT_TIMEOUT_MS);
 
                 if (isHost) {
                     if (peer && !peer.destroyed) {
                         if (peer.disconnected) {
-                            try { peer.reconnect(); } catch (e) { initHostPeer(currentRoomId, 0); }
+                            try {
+                                peer.reconnect();
+                            } catch (e) {
+                                isReconnecting = false;
+                                initHostPeer(currentRoomId, 0);
+                                return;
+                            }
+                        } else if (conn && conn.open && (Date.now() - lastPongAt >= RECONNECT_TIMEOUT_MS)) {
+                            // 見かけ上 open のゾンビ接続を破棄して再接続待ちへ
+                            try { conn.close(); } catch (e) {}
+                            conn = null;
+                            isReconnecting = false;
+                            initHostPeer(currentRoomId, 0);
+                            return;
                         }
                         isReconnecting = false;
                     } else {
+                        isReconnecting = false;
                         initHostPeer(currentRoomId, 0);
                     }
                 } else {
+                    if (conn && conn.open && (Date.now() - lastPongAt >= RECONNECT_TIMEOUT_MS)) {
+                        try { conn.close(); } catch (e) {}
+                        conn = null;
+                    }
                     scheduleGuestReconnect();
                 }
             }
@@ -3851,9 +3870,15 @@
                 clearTimeout(silentRetryTimer);
                 silentRetryTimer = setTimeout(() => {
                     silentRetryTimer = null;
-                    if (intentionalLeave || playMode !== 'online' || isHost) return;
-                    if (conn && conn.open) {
+                    if (intentionalLeave || playMode !== 'online' || isHost) {
                         isReconnecting = false;
+                        return;
+                    }
+                    if (conn && conn.open && (Date.now() - lastPongAt < RECONNECT_TIMEOUT_MS)) {
+                        isReconnecting = false;
+                        clearTimeout(reconnectTimeoutTimer);
+                        reconnectTimeoutTimer = null;
+                        setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                         return;
                     }
                     initGuestPeer(currentRoomId, 0);
@@ -3863,7 +3888,8 @@
             function handlePageResume() {
                 if (document.hidden) return;
                 if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
-                if (!conn || !conn.open) {
+                const isZombie = conn && conn.open && (Date.now() - lastPongAt >= RECONNECT_TIMEOUT_MS);
+                if (!conn || !conn.open || isZombie) {
                     triggerAutoReconnect();
                 } else {
                     sendPacket({ type: 'PING', ts: Date.now() });
@@ -3871,8 +3897,13 @@
                         if (currentView === 'waiting' && myReady && !gameState) {
                             sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                             sendPacket({ type: 'READY', ready: myReady });
+                        } else if (currentView === 'game' || gameState) {
+                            sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                         }
                     } else {
+                        if (gameState) {
+                            pendingSyncAck = true;
+                        }
                         sendPacket({
                             type: 'SYNC_HANDSHAKE',
                             name: myNickName,
@@ -3933,8 +3964,10 @@
                     }
                 });
                 peer.on('connection', (incoming) => {
-                    if (conn && conn.open) {
-                        if (conn.peer === incoming.peer) {
+                    if (conn) {
+                        const isSamePeer = conn.peer === incoming.peer;
+                        const isTimedOut = (Date.now() - lastPongAt >= RECONNECT_TIMEOUT_MS);
+                        if (!conn.open || isSamePeer || isTimedOut) {
                             try { conn.close(); } catch (e) {}
                             conn = null;
                         } else {
@@ -4015,6 +4048,8 @@
                 conn = c;
                 conn.on('open', () => {
                     isReconnecting = false;
+                    clearTimeout(reconnectTimeoutTimer);
+                    reconnectTimeoutTimer = null;
                     lastPongAt = Date.now();
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     if (!isHost) {
@@ -4034,7 +4069,11 @@
                         }
                         tryAutoStartMatch();
                     }
-                    renderWaiting();
+                    if (currentView === 'game' && gameState) {
+                        renderGame();
+                    } else {
+                        renderWaiting();
+                    }
                 });
                 conn.on('data', handlePacket);
                 conn.on('close', () => {
@@ -4057,6 +4096,10 @@
             function handlePacket(data) {
                 if (!data || typeof data !== 'object') return;
                 lastPongAt = Date.now();
+                isReconnecting = false;
+                clearTimeout(reconnectTimeoutTimer);
+                reconnectTimeoutTimer = null;
+                setBadge('connected', gameState ? '対戦中' : '相手入室済み');
 
                 if (data.type === 'PING') {
                     sendPacket({ type: 'PONG', ts: Date.now() });
