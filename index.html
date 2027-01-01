@@ -934,9 +934,9 @@
         }
 
         .eval-pill.eval-best {
-            background: rgba(16, 185, 129, 0.25);
-            border-color: #10b981;
-            color: #6ee7b7;
+            background: rgba(249, 115, 22, 0.25);
+            border-color: #f97316;
+            color: #fdba74;
         }
 
         .eval-pill.eval-good {
@@ -952,9 +952,9 @@
         }
 
         .eval-pill.eval-doubt {
-            background: rgba(245, 158, 11, 0.24);
-            border-color: #f59e0b;
-            color: #fde68a;
+            background: rgba(244, 63, 94, 0.26);
+            border-color: #f43f5e;
+            color: #fda4af;
         }
 
         .eval-pill.eval-blunder {
@@ -1561,7 +1561,7 @@
         }
 
         .blunder-item.doubt {
-            border-left-color: #f59e0b;
+            border-left-color: #f43f5e;
         }
 
         .hint-header {
@@ -1682,6 +1682,125 @@
             85% { transform: scale(1); opacity: 1; }
             100% { transform: scale(0.92); opacity: 0; }
         }
+
+        /* =========================================================
+           勝利・敗北 演出アニメーション & オーバーレイ
+           ========================================================= */
+        #result-fx-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 65;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: -16px;
+            pointer-events: none;
+            border-radius: 2px;
+            animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+            0% {
+                transform: translate3d(0, -10px, 0) rotate(0deg);
+                opacity: 1;
+            }
+            85% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate3d(var(--drift, 30px), 105vh, 0) rotate(var(--rot, 720deg));
+                opacity: 0;
+            }
+        }
+
+        .defeat-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at center, transparent 32%, rgba(88, 28, 135, 0.35) 68%, rgba(15, 23, 42, 0.85) 100%);
+            animation: defeatVignettePulse 2.8s ease-in-out infinite;
+        }
+
+        @keyframes defeatVignettePulse {
+            0%, 100% { opacity: 0.65; }
+            50% { opacity: 1; }
+        }
+
+        .rain-drop {
+            position: absolute;
+            top: -40px;
+            width: 2px;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(148, 163, 184, 0) 0%, rgba(148, 163, 184, 0.65) 100%);
+            border-radius: 999px;
+            animation: rainFall linear infinite;
+        }
+
+        @keyframes rainFall {
+            0% {
+                transform: translate3d(0, -40px, 0);
+                opacity: 0;
+            }
+            15% { opacity: 0.85; }
+            90% { opacity: 0.7; }
+            100% {
+                transform: translate3d(-24px, 110vh, 0);
+                opacity: 0;
+            }
+        }
+
+        .modal-box.result-victory {
+            border: 2px solid #facc15;
+            animation: victoryPopIn 0.45s cubic-bezier(0.16, 1.35, 0.3, 1) forwards, victoryGlowPulse 1.8s ease-in-out 0.45s infinite;
+        }
+
+        .modal-box.result-victory #result-title,
+        .modal-box.result-victory #result-badge {
+            color: #fef08a;
+            animation: victoryTextPulse 1.6s ease-in-out infinite;
+        }
+
+        @keyframes victoryPopIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes victoryGlowPulse {
+            0%, 100% {
+                box-shadow: 0 0 22px rgba(250, 204, 21, 0.55), 0 0 48px rgba(245, 158, 11, 0.28), 0 24px 48px rgba(0, 0, 0, 0.85);
+            }
+            50% {
+                box-shadow: 0 0 36px rgba(253, 224, 71, 0.85), 0 0 72px rgba(245, 158, 11, 0.48), 0 24px 48px rgba(0, 0, 0, 0.85);
+            }
+        }
+
+        @keyframes victoryTextPulse {
+            0%, 100% {
+                text-shadow: 0 0 10px rgba(250, 204, 21, 0.65), 0 0 22px rgba(245, 158, 11, 0.35);
+            }
+            50% {
+                text-shadow: 0 0 18px rgba(254, 240, 138, 0.95), 0 0 34px rgba(250, 204, 21, 0.65);
+            }
+        }
+
+        .modal-box.result-defeat {
+            border-color: #881337;
+            box-shadow: 0 0 28px rgba(136, 19, 55, 0.45), 0 24px 48px rgba(0, 0, 0, 0.9);
+            animation: defeatShake 0.5s ease-in-out;
+        }
+
+        @keyframes defeatShake {
+            0%, 100% { transform: translateX(0); }
+            18% { transform: translateX(-8px); }
+            36% { transform: translateX(7px); }
+            54% { transform: translateX(-5px); }
+            72% { transform: translateX(4px); }
+            88% { transform: translateX(-2px); }
+        }
     </style>
 </head>
 <body id="app-body">
@@ -1727,7 +1846,7 @@
             <h1 class="lobby-title">友達とリアルタイム大富豪</h1>
 
             <div class="rule-summary-bar">
-                🃏 54枚を27枚ずつ配布｜🔄 革命(4枚以上) / ✂️ 8切り(流し)<br>
+                🃏 54枚から20枚ずつ配布（14枚除外）｜🔄 革命(4枚以上) / ✂️ 8切り(流し)<br>
                 🔒 しばり(同マーク組) / ⚠️ 反則上がり(JKR・2・8)
             </div>
 
@@ -1869,7 +1988,7 @@
                             <div id="top-player-status" class="player-status">待機中</div>
                         </div>
                     </div>
-                    <div id="top-remain" class="remain-pill">残り 27枚</div>
+                    <div id="top-remain" class="remain-pill">残り 20枚</div>
                 </div>
             </div>
 
@@ -1937,7 +2056,7 @@
             <!-- 手札エリア -->
             <div class="hand-section">
                 <div class="hand-header">
-                    <span id="hand-count-label" class="hand-count-label">あなたの手札: 27枚</span>
+                    <span id="hand-count-label" class="hand-count-label">あなたの手札: 20枚</span>
                     <span id="hand-guide-label" class="hand-guide-label">場が流れています：何でも出せます</span>
                 </div>
                 <div id="hand-grid" class="hand-grid"></div>
@@ -1963,7 +2082,7 @@
                             <div id="bottom-player-status" class="player-status my-turn">あなたのターン！</div>
                         </div>
                     </div>
-                    <div id="bottom-remain" class="remain-pill">残り 27枚</div>
+                    <div id="bottom-remain" class="remain-pill">残り 20枚</div>
                 </div>
             </div>
 
@@ -2098,6 +2217,9 @@
             </div>
         </div>
     </div>
+
+    <!-- 結果演出オーバーレイ（操作透過） -->
+    <div id="result-fx-overlay" class="hidden"></div>
 
     <!-- 結果モーダル -->
     <div id="result-modal" class="modal-backdrop hidden">
@@ -2327,7 +2449,14 @@
                     playTone(680, 'sine', now, 0.07, 0.09);
                     playTone(900, 'sine', now + 0.05, 0.1, 0.09);
                 } else if (kind === 'win') {
-                    [523, 659, 784, 1046].forEach((f, i) => playTone(f, 'triangle', now + i * 0.09, 0.24, 0.14));
+                    // 和音・余韻のある豪華な勝利ファンファーレ
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                        playTone(f, 'triangle', now + i * 0.09, 0.28, 0.13);
+                    });
+                    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f) => {
+                        playTone(f, 'triangle', now + 0.38, 0.72, 0.08);
+                    });
+                    playTone(261.63, 'sine', now + 0.38, 0.78, 0.1);
                 } else if (kind === 'lose') {
                     [260, 220, 185].forEach((f, i) => playTone(f, 'sawtooth', now + i * 0.14, 0.26, 0.1));
                 }
@@ -2839,9 +2968,10 @@
             // 4. ゲーム進行 & 描画
             // =========================================================
             function buildNewGameState(firstSeat, names, rules) {
+                const DEAL_COUNT = 20;
                 const deck = createDeck();
-                const hand0 = sortHand(deck.slice(0, 27), false);
-                const hand1 = sortHand(deck.slice(27, 54), false);
+                const hand0 = sortHand(deck.slice(0, DEAL_COUNT), false);
+                const hand1 = sortHand(deck.slice(DEAL_COUNT, DEAL_COUNT * 2), false);
                 return {
                     hands: [hand0, hand1],
                     names: names,
@@ -2883,15 +3013,82 @@
                 </div>`;
             }
 
+            function evalCardValue(card, isRev) {
+                if (card.isJoker) return 5.5;
+                if (card.rank === 8) return 4.0;
+                if (!isRev) {
+                    if (card.rank === 15) return 4.5;
+                    if (card.rank <= 7) return 0.5 + (card.rank - 3) * 0.25;
+                    // 9〜14 (A)
+                    return 1.8 + ((card.rank - 9) / 5) * 1.7;
+                } else {
+                    if (card.rank === 15) return 0.5;
+                    if (card.rank === 3) return 4.5;
+                    const inv = 18 - card.rank; // 4〜14
+                    return 0.8 + ((inv - 4) / 10) * 2.9;
+                }
+            }
+
+            function calcHandClusterBonus(hand) {
+                const counts = {};
+                for (const c of hand) {
+                    if (c.isJoker) continue;
+                    counts[c.rank] = (counts[c.rank] || 0) + 1;
+                }
+                let bonus = 0;
+                for (const r in counts) {
+                    const n = counts[r];
+                    if (n === 2) bonus += 2.0;
+                    else if (n === 3) bonus += 4.5;
+                    else if (n >= 4) bonus += 8.0;
+                }
+                return bonus;
+            }
+
+            function calcFoulPenalty(hand, isRev) {
+                if (hand.length === 0 || hand.length > 3) return 0;
+                const foulCount = hand.filter(c =>
+                    c.isJoker || c.rank === 2 || c.rank === 8 || (isRev && c.rank === 3)
+                ).length;
+                if (foulCount === 0) return 0;
+                if (hand.length === 1) return -22;
+                const foulRatio = foulCount / hand.length;
+                return -foulRatio * 14;
+            }
+
             function calcEvalPct(state) {
+                // 即上がり判定
+                const curTurn = state.turn;
+                const curHand = state.hands[curTurn];
+                if (curHand && curHand.length > 0 && state.winner === null) {
+                    const legal = findLegalMoves(curHand, state);
+                    if (legal.some(m => m.length === curHand.length)) {
+                        return curTurn === mySeat ? 95 : 5;
+                    }
+                }
+
                 const myH = state.hands[mySeat];
                 const oppH = state.hands[1 - mySeat];
-                const myPower = myH.reduce((s, c) => s + getCardStrength(c.rank, state.isRev), 0) / Math.max(1, myH.length);
-                const oppPower = oppH.reduce((s, c) => s + getCardStrength(c.rank, state.isRev), 0) / Math.max(1, oppH.length);
-                const countDiff = (oppH.length - myH.length) * 3.5;
-                const powerDiff = (myPower - oppPower) * 1.4;
-                const turnBonus = (state.turn === mySeat ? 4 : -4);
-                return Math.round(Math.max(5, Math.min(95, 50 + countDiff + powerDiff + turnBonus)));
+
+                // 残り枚数を最優先にしたベーススコア
+                let score = 50 + (oppH.length - myH.length) * 4.5;
+
+                // 勝率専用のカード評価値（合計値ベース）
+                const mySum = myH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
+                const oppSum = oppH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
+                score += (mySum - oppSum) * 1.15;
+
+                // 終盤の反則上がりペナルティ
+                score += calcFoulPenalty(myH, state.isRev);
+                score -= calcFoulPenalty(oppH, state.isRev);
+
+                // 手札のまとまり加点
+                score += calcHandClusterBonus(myH) - calcHandClusterBonus(oppH);
+
+                // 手番ボーナス
+                score += (state.turn === mySeat ? 3.5 : -3.5);
+
+                return Math.round(Math.max(5, Math.min(95, score)));
             }
 
             // 現在の選択と場から、ガイドON時に光らせるカードIDの集合を計算
@@ -3248,8 +3445,66 @@
                 }, 700);
             }
 
+            function cleanupResultEffects() {
+                const fx = document.getElementById('result-fx-overlay');
+                if (fx) {
+                    fx.innerHTML = '';
+                    fx.classList.add('hidden');
+                }
+                const resBox = document.querySelector('#result-modal .modal-box');
+                if (resBox) {
+                    resBox.classList.remove('result-victory', 'result-defeat');
+                }
+            }
+
+            function spawnVictoryEffects() {
+                const fx = document.getElementById('result-fx-overlay');
+                if (!fx) return;
+                fx.classList.remove('hidden');
+                const colors = ['#fde047', '#f97316', '#f43f5e', '#38bdf8', '#34d399', '#c084fc', '#fb7185', '#fef08a'];
+                const count = 52;
+                const frag = document.createDocumentFragment();
+                for (let i = 0; i < count; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'confetti-piece';
+                    const size = 6 + Math.random() * 8;
+                    el.style.width = `${size}px`;
+                    el.style.height = `${size * (Math.random() > 0.5 ? 0.55 : 1.1)}px`;
+                    el.style.left = `${Math.random() * 100}%`;
+                    el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    el.style.animationDuration = `${2.2 + Math.random() * 2.2}s`;
+                    el.style.animationDelay = `${Math.random() * 0.9}s`;
+                    el.style.setProperty('--drift', `${(Math.random() - 0.5) * 140}px`);
+                    el.style.setProperty('--rot', `${(Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540)}deg`);
+                    frag.appendChild(el);
+                }
+                fx.appendChild(frag);
+            }
+
+            function spawnDefeatEffects() {
+                const fx = document.getElementById('result-fx-overlay');
+                if (!fx) return;
+                fx.classList.remove('hidden');
+                const vig = document.createElement('div');
+                vig.className = 'defeat-vignette';
+                fx.appendChild(vig);
+
+                const frag = document.createDocumentFragment();
+                for (let i = 0; i < 36; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'rain-drop';
+                    el.style.left = `${Math.random() * 105}%`;
+                    el.style.height = `${16 + Math.random() * 26}px`;
+                    el.style.animationDuration = `${1.0 + Math.random() * 0.9}s`;
+                    el.style.animationDelay = `${Math.random() * 1.4}s`;
+                    frag.appendChild(el);
+                }
+                fx.appendChild(frag);
+            }
+
             function finishMatch(winnerSeat, reason) {
                 clearTimeout(aiTimer);
+                cleanupResultEffects();
                 gameState.winner = winnerSeat;
                 gameState.winReason = reason;
                 renderGame();
@@ -3265,6 +3520,15 @@
                 document.getElementById('res-me-remain').textContent = `残り ${gameState.hands[mySeat].length}枚`;
                 document.getElementById('res-opp-remain').textContent = `残り ${gameState.hands[1 - mySeat].length}枚`;
                 document.getElementById('result-modal').classList.remove('hidden');
+
+                const resBox = document.querySelector('#result-modal .modal-box');
+                if (isWin) {
+                    if (resBox) resBox.classList.add('result-victory');
+                    spawnVictoryEffects();
+                } else {
+                    if (resBox) resBox.classList.add('result-defeat');
+                    spawnDefeatEffects();
+                }
             }
 
             // =========================================================
@@ -3299,8 +3563,7 @@
 
                 for (const p of pts) {
                     const isCur = p.idx === reviewIndex;
-                    const color = p.m.eval.cls === 'eval-blunder' ? '#f43f5e'
-                        : p.m.eval.cls === 'eval-doubt' ? '#f59e0b'
+                    const color = (p.m.eval.cls === 'eval-blunder' || p.m.eval.cls === 'eval-doubt') ? '#f43f5e'
                         : '#34d399';
                     svgParts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 6 : 3.5}" fill="${color}" stroke="${isCur ? '#fde047' : '#0f172a'}" stroke-width="${isCur ? 2 : 1}" data-rev-idx="${p.idx}" style="cursor:pointer;"/>`);
                 }
@@ -3358,7 +3621,7 @@
                         <button type="button" class="blunder-item ${m.eval.cls === 'eval-doubt' ? 'doubt' : ''}" data-jump-idx="${idx}">
                             <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;margin-bottom:2px;">
                                 <span>${m.turnNo}手目（${m.actorName}）</span>
-                                <span style="color:${m.eval.cls === 'eval-blunder' ? '#fda4af' : '#fde68a'};">${m.eval.label}</span>
+                                <span style="color:#fda4af;">${m.eval.label}</span>
                             </div>
                             <div style="font-size:10px;color:#cbd5e1;">${m.eval.reason}</div>
                         </button>
@@ -3544,6 +3807,7 @@
                 }
 
                 if (data.type === 'START_MATCH') {
+                    cleanupResultEffects();
                     gameState = data.state;
                     matchLog = [];
                     mySeat = 1;
@@ -3636,6 +3900,7 @@
             }
 
             function startOnlineMatchFromHost() {
+                cleanupResultEffects();
                 let firstSeat = 0;
                 if (lobbyFirstMode === 'guest') firstSeat = 1;
                 else if (lobbyFirstMode === 'random') firstSeat = Math.random() < 0.5 ? 0 : 1;
@@ -3655,6 +3920,7 @@
             function startAiMatch() {
                 getAudioCtx();
                 cleanupPeer();
+                cleanupResultEffects();
                 playMode = 'ai';
                 isHost = true;
                 mySeat = 0;
@@ -3676,6 +3942,7 @@
                     sendPacket({ type: 'PEER_LEFT' });
                 }
                 cleanupPeer();
+                cleanupResultEffects();
                 gameState = null;
                 matchLog = [];
                 selectedCardIds.clear();
@@ -3908,6 +4175,7 @@
                         showToast('振り返りログがありません', 'warning');
                         return;
                     }
+                    cleanupResultEffects();
                     reviewIndex = matchLog.length - 1;
                     document.getElementById('result-modal').classList.add('hidden');
                     document.getElementById('review-modal').classList.remove('hidden');
@@ -3929,6 +4197,7 @@
                 });
 
                 document.getElementById('btn-rematch').addEventListener('click', () => {
+                    cleanupResultEffects();
                     document.getElementById('result-modal').classList.add('hidden');
                     if (playMode === 'ai') {
                         startAiMatch();
