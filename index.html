@@ -3112,6 +3112,96 @@
                 return orphans;
             }
 
+            // 上がりまでの推定手数（最小ターン数：組数）を計算するヘルパー関数
+            function estimateTurnsToWin(hand, rules, isRev) {
+                if (!hand || hand.length === 0) return 0;
+
+                const usedIds = new Set();
+                let turns = 0;
+                let jokers = hand.filter(c => c.isJoker);
+
+                // 1. 階段ON時は同じスートの3枚以上の連番を優先的に1組（1手）としてまとめる
+                if (rules && rules.stair) {
+                    for (const suit of SUITS) {
+                        let avail = hand
+                            .filter(c => !c.isJoker && !usedIds.has(c.id) && c.suit === suit)
+                            .sort((a, b) => a.rank - b.rank);
+
+                        // 重複ランクを除いたリストで連続ランを探索
+                        let uniq = [];
+                        for (const c of avail) {
+                            if (!uniq.length || uniq[uniq.length - 1].rank !== c.rank) {
+                                uniq.push(c);
+                            }
+                        }
+
+                        let run = [];
+                        for (let i = 0; i < uniq.length; i++) {
+                            if (run.length === 0 || uniq[i].rank === run[run.length - 1].rank + 1) {
+                                run.push(uniq[i]);
+                            } else {
+                                if (run.length >= 3) {
+                                    for (const rc of run) usedIds.add(rc.id);
+                                    turns += 1;
+                                }
+                                run = [uniq[i]];
+                            }
+                        }
+                        if (run.length >= 3) {
+                            for (const rc of run) usedIds.add(rc.id);
+                            turns += 1;
+                        }
+                    }
+
+                    // JKRを使って「1枚抜けの2枚連番」を3枚階段にできる場合は補完して1手としてまとめる
+                    if (jokers.length > 0) {
+                        for (const suit of SUITS) {
+                            if (jokers.length === 0) break;
+                            const avail = hand
+                                .filter(c => !c.isJoker && !usedIds.has(c.id) && c.suit === suit)
+                                .sort((a, b) => a.rank - b.rank);
+                            const uniq = [];
+                            for (const c of avail) {
+                                if (!uniq.length || uniq[uniq.length - 1].rank !== c.rank) uniq.push(c);
+                            }
+                            for (let i = 0; i < uniq.length - 1 && jokers.length > 0; i++) {
+                                if (uniq[i + 1].rank - uniq[i].rank === 2) {
+                                    usedIds.add(uniq[i].id);
+                                    usedIds.add(uniq[i + 1].id);
+                                    const j = jokers.pop();
+                                    usedIds.add(j.id);
+                                    turns += 1;
+                                    i++;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. 同じ数字のペア・トリプル・4枚組を1組（1手）としてまとめる
+                const byRank = {};
+                for (const c of hand) {
+                    if (c.isJoker || usedIds.has(c.id)) continue;
+                    (byRank[c.rank] = byRank[c.rank] || []).push(c);
+                }
+                for (const r in byRank) {
+                    const group = byRank[r];
+                    if (group.length >= 2) {
+                        for (const c of group) usedIds.add(c.id);
+                        turns += 1;
+                    }
+                }
+
+                // 3. 残った孤立した単体カードを1枚＝1手としてカウント（未使用JKRも1枚＝1手）
+                for (const c of hand) {
+                    if (!usedIds.has(c.id)) {
+                        turns += 1;
+                    }
+                }
+
+                return turns;
+            }
+
             // 残り手札の中に「再革命（もう1組以上の4枚出し／階段ON時は4枚以上の階段）」候補があるか判定
             function hasReRevolutionCandidate(hand, rules) {
                 if (!hand || hand.length < 4) return false;
@@ -3374,7 +3464,7 @@
                     }
                 }
 
-                // 4. 8切り（play.hasEight）の評価：コスト vs テンポ利得
+                // 4. 8切り（play.hasEight）の評価：場が空（state.field === null）の時は誤判定を防ぐ
                 if (play.hasEight) {
                     if (remainHand.length > 0 && remainSafeCount === 0) {
                         score -= 200;
@@ -3382,42 +3472,55 @@
                         const emptyState = { ...state, field: null, boundSuits: [], isRev: nextIsRev };
                         const nextLegal = findLegalMoves(remainHand, emptyState);
                         const canWinAfterEight = nextLegal.some(m => m.length === remainHand.length);
-                        const bestFollowLen = nextLegal.reduce((mx, m) => Math.max(mx, m.length), 0);
-                        const hasStrongFollow = (bestFollowLen >= 2);
                         const isOneShotToSafeWin = (remainHand.length <= 2 && remainSafeCount > 0 && nextLegal.some(m => m.length >= 1));
-                        const struct = analyzeHandStructure(remainHand, state.rules);
-                        const strongField = isStrongOpponentField(state);
-                        const isEarlyOrMid = (handLen >= 8 && oppCount >= 6);
-                        const isFieldEmpty = !state.field;
+                        const isFieldEmpty = (state.field === null);
 
-                        if (canWinAfterEight) {
-                            score += 110;
-                        } else if (isOneShotToSafeWin && !isEarlyOrMid) {
-                            score += 75;
-                        } else if (hasStrongFollow) {
-                            // 次の手で弱いペア・トリプル・階段（ON時）で一気に2枚以上減らせる
-                            score += 36 + Math.min(24, (bestFollowLen - 1) * 10);
-                        }
+                        if (isFieldEmpty) {
+                            // 場が空の時はすでに自分のターンのため、
+                            // 「場流し」「強札流し」「フォローアップ」のボーナスは一切付与しない（0）
+                            if (!isFoulEscapeMove && !canWinAfterEight && !isOneShotToSafeWin) {
+                                // 反則上がり回避や1手以内確定上がりでない限り明確な温存ペナルティ
+                                score -= 42;
+                            } else if (canWinAfterEight) {
+                                score += 110;
+                            } else if (isOneShotToSafeWin) {
+                                score += 75;
+                            }
+                        } else {
+                            // 場にカードがある時のみ、場流し・フォローアップ・強札流しの価値を評価
+                            const bestFollowLen = nextLegal.reduce((mx, m) => Math.max(mx, m.length), 0);
+                            const hasStrongFollow = (bestFollowLen >= 2);
+                            const struct = analyzeHandStructure(remainHand, state.rules);
+                            const strongField = isStrongOpponentField(state);
+                            const isEarlyOrMid = (handLen >= 8 && oppCount >= 6);
 
-                        if (strongField) {
-                            // 相手の強札・不利な縛りを流してはみ出し札を安全に出せるチャンス
-                            score += 42 + (afterOrphans >= 2 ? 12 : 0);
-                        }
+                            if (canWinAfterEight) {
+                                score += 110;
+                            } else if (isOneShotToSafeWin && !isEarlyOrMid) {
+                                score += 75;
+                            } else if (hasStrongFollow) {
+                                // 次の手で弱いペア・トリプル・階段（ON時）で一気に2枚以上減らせる
+                                score += 36 + Math.min(24, (bestFollowLen - 1) * 10);
+                            }
 
-                        // 明確な無駄遣いのみ減点（反則回避や強札ペア崩しメリットがある場合を除く）
-                        if (!isFoulEscapeMove && !isIntentionalPowerBreak && !canWinAfterEight && !hasStrongFollow && !strongField) {
-                            if (isFieldEmpty && isEarlyOrMid && cards.length === 1) {
-                                score -= 34;
-                            } else if (isEarlyOrMid) {
-                                const nonEightAlt = findLegalMoves(fullHand, state).some(m => m.every(c => c.rank !== 8));
-                                if (nonEightAlt) {
-                                    score -= 22;
+                            if (strongField) {
+                                // 相手の強札・不利な縛りを流してはみ出し札を安全に出せるチャンス
+                                score += 42 + (afterOrphans >= 2 ? 12 : 0);
+                            }
+
+                            // 明確な無駄遣いのみ減点（反則回避や強札ペア崩しメリットがある場合を除く）
+                            if (!isFoulEscapeMove && !isIntentionalPowerBreak && !canWinAfterEight && !hasStrongFollow && !strongField) {
+                                if (isEarlyOrMid) {
+                                    const nonEightAlt = findLegalMoves(fullHand, state).some(m => m.every(c => c.rank !== 8));
+                                    if (nonEightAlt) {
+                                        score -= 22;
+                                    }
                                 }
                             }
-                        }
 
-                        if (!struct.isWellGrouped && afterOrphans >= 4 && !canWinAfterEight && !strongField) {
-                            score -= 10;
+                            if (!struct.isWellGrouped && afterOrphans >= 4 && !canWinAfterEight && !strongField) {
+                                score -= 10;
+                            }
                         }
                     }
                 }
@@ -3456,6 +3559,7 @@
                 const legalMoves = findLegalMoves(hand, state);
                 const handLen = hand.length;
                 const oppCount = (state.hands && state.hands[1 - seat]) ? state.hands[1 - seat].length : 10;
+                const isFieldEmpty = (state.field === null);
 
                 let bestMove = null;
                 let bestScore = state.field ? scoreCandidateMove([], state, handLen, hand) : -999;
@@ -3514,6 +3618,8 @@
                     } else if (actualPlay && actualPlay.hasEight) {
                         if (actualRemain.length === 0 || (actualRemain.length <= 2 && actualRemainSafe > 0)) {
                             reason = '上がりに直結する決定的な8切りでした！';
+                        } else if (isFieldEmpty) {
+                            reason = '場が空のため切り札の8を温存し、最弱のペア（または孤立した弱札）から捌くのが合理的です。';
                         } else if (strongField) {
                             reason = state.boundSuits && state.boundSuits.length > 0
                                 ? '不利な縛りを8切りでリセットして主導権を取り戻した好判断です。'
@@ -3529,6 +3635,8 @@
                         reason = `${topLabel}やAのペアをあえて崩して縛り・主導権を狙う好判断です。`;
                     } else if (beforeOrphans > afterOrphans) {
                         reason = '孤立した弱札（はみ出し札）を減らせる効率的な手です。';
+                    } else if (isFieldEmpty) {
+                        reason = '場が空のため切り札の8を温存し、最弱のペア（または孤立した弱札）から捌くのが合理的です。';
                     } else if (!actualCards || actualCards.length === 0) {
                         reason = '無理に強いカードや8切りを消費せず、パスで温存する賢い選択です。';
                     } else {
@@ -3546,8 +3654,8 @@
                             reason = '革命のタイミングとしては早めでした。状況を見極め温存するのが無難でした。';
                         }
                     } else if (actualPlay && actualPlay.hasEight) {
-                        if (!state.field && handLen >= 8 && oppCount >= 6) {
-                            reason = '場がすでに流れている序盤で、次の手で捌きたいペア・階段もないのに8を単体で切るのはもったいない手です。';
+                        if (isFieldEmpty) {
+                            reason = '場が空のため切り札の8を温存し、最弱のペア（または孤立した弱札）から捌くのが合理的です。';
                         } else if (handLen >= 8 && oppCount >= 6) {
                             reason = '8以外のカードで対応できる場面でした。切り札の8は温存して強札流しや終盤に使う方が有利です。';
                         } else {
@@ -3556,13 +3664,19 @@
                     } else if (bestPlay && bestPlay.isRevTrigger) {
                         reason = '革命を起こせるチャンスでした。手札の強化が大きいため仕掛けるのが有利でした。';
                     } else if (bestPlay && bestPlay.hasEight) {
-                        reason = `相手の強札を流せる／次の手で${struct.stairCount > 0 ? '階段' : 'ペア'}を捌けるため、ここは8切りが有効でした。`;
+                        if (isFieldEmpty) {
+                            reason = '場が空のため切り札の8を温存し、最弱のペア（または孤立した弱札）から捌くのが合理的です。';
+                        } else {
+                            reason = `相手の強札を流せる／次の手で${struct.stairCount > 0 ? '階段' : 'ペア'}を捌けるため、ここは8切りが有効でした。`;
+                        }
                     } else if (actualCards && actualCards.some(c => c.isJoker) && handLen > 4) {
                         reason = '最強カード（JKR）を温存して、他のカードで対応できる場面でした。';
                     } else if (actualCards && actualCards.some(c => c.rank === 15 && !state.isRev) && handLen > 5) {
                         reason = '強いカード（2）を早めに消費せず温存できた方が有利でした。';
                     } else if (!actualCards || actualCards.length === 0) {
                         reason = '出せる手があったため、パスせず手札を減らしておくのが有効でした。';
+                    } else if (isFieldEmpty) {
+                        reason = '場が空のため切り札の8を温存し、最弱のペア（または孤立した弱札）から捌くのが合理的です。';
                     } else {
                         reason = '孤立した弱札（はみ出し札）を先に処理するか、複数枚出しを優先すると終盤がさらに楽になります。';
                     }
@@ -3675,40 +3789,72 @@
                 return -foulRatio * 10;
             }
 
+            function countTrumpCards(hand, isRev) {
+                if (!hand || hand.length === 0) return 0;
+                let n = 0;
+                for (const c of hand) {
+                    if (c.isJoker) n += 1.4;
+                    else if (c.rank === 8) n += 1.0;
+                    else if (!isRev && c.rank === 15) n += 1.1;
+                    else if (isRev && c.rank === 3) n += 1.1;
+                }
+                return n;
+            }
+
             function calcEvalPct(state) {
                 const curTurn = state.turn;
                 const curHand = state.hands[curTurn];
+
+                // 残り1手で確定勝利できる盤面（即上がり手あり）の判定
                 if (curHand && curHand.length > 0 && state.winner === null) {
                     const legal = findLegalMoves(curHand, state);
                     if (legal.some(m => m.length === curHand.length)) {
-                        return curTurn === mySeat ? 95 : 5;
+                        return curTurn === mySeat ? 97 : 3;
                     }
                 }
 
                 const myH = state.hands[mySeat];
                 const oppH = state.hands[1 - mySeat];
+                if (!myH || myH.length === 0) return 99;
+                if (!oppH || oppH.length === 0) return 1;
 
-                let score = 50 + (oppH.length - myH.length) * 4.5;
+                // 1. 推定残り手数の差（最重要）
+                const myTurns = estimateTurnsToWin(myH, state.rules, state.isRev);
+                const oppTurns = estimateTurnsToWin(oppH, state.rules, state.isRev);
+                const turnDiff = oppTurns - myTurns;
 
-                const mySum = myH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
-                const oppSum = oppH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
-                score += (mySum - oppSum) * 1.15;
+                // 2. 主導権・親番ボーナス
+                let initiative = 0;
+                if (state.turn === mySeat) {
+                    initiative = state.field === null ? 0.55 : 0.28;
+                } else {
+                    initiative = state.field === null ? -0.55 : -0.28;
+                }
 
-                const myOrphans = countOrphanWeakCards(myH, state.rules, state.isRev);
-                const oppOrphans = countOrphanWeakCards(oppH, state.rules, state.isRev);
-                score += (oppOrphans - myOrphans) * 0.9;
+                // 3. 切り札（JKR・8・通常時2・革命時3）の保有差
+                const myTrumps = countTrumpCards(myH, state.isRev);
+                const oppTrumps = countTrumpCards(oppH, state.isRev);
+                const trumpDiff = myTrumps - oppTrumps;
 
-                const threat = estimateOpponentThreat(state, myH, oppH.length);
-                score -= (threat.jokerProb * 3.5 + threat.topRankProb * 2.0) * (1 - Math.min(1, myH.length / 20));
+                // 4. 残り枚数が少ない時の反則上がりリスク
+                const foulDiff = calcFoulPenalty(myH, state.isRev) - calcFoulPenalty(oppH, state.isRev);
 
-                score += calcFoulPenalty(myH, state.isRev);
-                score -= calcFoulPenalty(oppH, state.isRev);
+                // 5. カード平均強さ／枚数差の補助項
+                const myAvgStr = myH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0) / myH.length;
+                const oppAvgStr = oppH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0) / oppH.length;
+                const avgStrDiff = myAvgStr - oppAvgStr;
+                const countDiff = oppH.length - myH.length;
 
-                score += calcHandClusterBonus(myH) - calcHandClusterBonus(oppH);
+                // シグモイド入力 z の線形結合
+                const z = (turnDiff * 0.42)
+                    + initiative
+                    + (trumpDiff * 0.26)
+                    + (foulDiff * 0.08)
+                    + (avgStrDiff * 0.35)
+                    + (countDiff * 0.07);
 
-                score += (state.turn === mySeat ? 3.5 : -3.5);
-
-                return Math.round(Math.max(5, Math.min(95, score)));
+                const pct = 100 / (1 + Math.exp(-z));
+                return Math.round(Math.max(1, Math.min(99, pct)));
             }
 
             function computeGuidePlayableIds(myHand, state) {
