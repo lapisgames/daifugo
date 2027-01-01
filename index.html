@@ -692,7 +692,7 @@
             gap: 2px;
         }
 
-        .host-turn-btn {
+        .host-turn-btn, .next-order-btn {
             padding: 4px 8px;
             border-radius: 7px;
             font-size: 11px;
@@ -701,9 +701,38 @@
             color: #94a3b8;
         }
 
-        .host-turn-btn.active {
+        .host-turn-btn.active, .next-order-btn.active {
             background: #059669;
             color: #ffffff;
+        }
+
+        /* 次戦の順番選択ボックス */
+        .next-order-box {
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid #334155;
+            border-radius: 11px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .next-order-title {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+
+        .next-order-box .segment-group {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .next-order-btn {
+            padding: 6px 4px;
+            font-size: 11px;
+            text-align: center;
         }
 
         /* =========================================================
@@ -1123,7 +1152,7 @@
             border-color: #38bdf8;
         }
 
-        /* 現在の場エリア（緑マット：下部ボタン拡大に伴い高さをコンパクトに調整） */
+        /* 現在の場エリア（緑マット） */
         .field-mat {
             flex: 1 1 auto;
             min-height: 68px;
@@ -1937,6 +1966,16 @@
                     <span id="wait-rule-katashibari" class="rs-pill">片縛りOFF</span>
                 </div>
 
+                <!-- 次戦の順番選択（待機ルーム） -->
+                <div id="waiting-next-order-box" class="next-order-box">
+                    <div class="next-order-title">次の試合の先攻・後攻</div>
+                    <div class="segment-group">
+                        <button type="button" data-next-order="me" class="next-order-btn">先攻</button>
+                        <button type="button" data-next-order="opp" class="next-order-btn">後攻</button>
+                        <button type="button" data-next-order="swap" class="next-order-btn active">入れ替え</button>
+                    </div>
+                </div>
+
                 <div class="seat-row">
                     <div class="seat-left">
                         <span>👑</span>
@@ -1957,19 +1996,6 @@
                 <div class="wait-name-edit-box">
                     <input type="text" id="input-waiting-name" class="wait-name-input" maxlength="16" placeholder="名前を変更（最大16文字）">
                     <button id="btn-waiting-name-edit" type="button" class="btn-wait-name-edit">編集</button>
-                </div>
-
-                <!-- ホスト専用：先攻・後攻の選択・入れ替えコントロール -->
-                <div id="waiting-turn-controls" style="margin-top:8px;padding-top:8px;border-top:1px solid #1e293b;display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                        <span style="font-size:11px;font-weight:800;color:#cbd5e1;">先攻・後攻（ホスト設定）</span>
-                        <button type="button" id="btn-swap-turn" class="btn-wait-name-edit" style="background:#4f46e5;padding:4px 10px;">🔄 入れ替え</button>
-                    </div>
-                    <div class="segment-group" style="width:100%;justify-content:space-between;">
-                        <button type="button" data-wait-first="host" class="host-turn-btn active" style="flex:1;text-align:center;">自分先攻</button>
-                        <button type="button" data-wait-first="guest" class="host-turn-btn" style="flex:1;text-align:center;">相手先攻</button>
-                        <button type="button" data-wait-first="random" class="host-turn-btn" style="flex:1;text-align:center;">🎲 ランダム</button>
-                    </div>
                 </div>
             </div>
 
@@ -2253,6 +2279,16 @@
                 </div>
             </div>
 
+            <!-- 次戦の順番選択（結果モーダル） -->
+            <div class="next-order-box">
+                <div class="next-order-title">次の試合の先攻・後攻</div>
+                <div class="segment-group">
+                    <button type="button" data-next-order="me" class="next-order-btn">先攻</button>
+                    <button type="button" data-next-order="opp" class="next-order-btn">後攻</button>
+                    <button type="button" data-next-order="swap" class="next-order-btn active">入れ替え</button>
+                </div>
+            </div>
+
             <button id="btn-open-review" type="button" class="btn-review-open">
                 📈 AI対局振り返り解説を見る
             </button>
@@ -2416,6 +2452,11 @@
             // ホビー（ホーム）設定
             let lobbyRules = { stair: false, katashibari: false };
             let lobbyFirstMode = 'host'; // 'host' | 'guest' | 'random'
+
+            // 次戦の順番選択管理（4モク並べ方式）
+            let lastFirstSeat = 0;
+            let nextOrderMode = 'swap'; // 自分視点: 'me' | 'opp' | 'swap'
+            let rematchOrderOwner = null; // 0 (host) | 1 (guest) | null
 
             // ゲーム状態 & 振り返りログ
             let gameState = null;
@@ -2609,6 +2650,19 @@
                 b.style.animation = 'bubblePop 2.4s ease forwards';
                 clearTimeout(b._timer);
                 b._timer = setTimeout(() => b.classList.add('hidden'), 2400);
+            }
+
+            // 次戦の順番UI更新（結果モーダルと待機ルームの両方を同期）
+            function updateNextOrderUI() {
+                document.querySelectorAll('.next-order-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.getAttribute('data-next-order') === nextOrderMode);
+                });
+            }
+
+            function resolveNextFirstSeat() {
+                if (nextOrderMode === 'me') return mySeat;
+                if (nextOrderMode === 'opp') return 1 - mySeat;
+                return 1 - lastFirstSeat;
             }
 
             // =========================================================
@@ -3002,6 +3056,7 @@
             // 4. ゲーム進行 & 描画
             // =========================================================
             function buildNewGameState(firstSeat, names, rules) {
+                lastFirstSeat = firstSeat;
                 const DEAL_COUNT = 20;
                 const deck = createDeck();
                 const hand0 = sortHand(deck.slice(0, DEAL_COUNT), false);
@@ -3010,6 +3065,7 @@
                     hands: [hand0, hand1],
                     names: names,
                     rules: { stair: Boolean(rules.stair), katashibari: Boolean(rules.katashibari) },
+                    firstSeat: firstSeat,
                     turn: firstSeat,
                     isRev: false,
                     boundSuits: [],
@@ -3543,6 +3599,9 @@
                 cleanupResultEffects();
                 gameState.winner = winnerSeat;
                 gameState.winReason = reason;
+                rematchOrderOwner = null;
+                nextOrderMode = 'swap';
+                updateNextOrderUI();
                 renderGame();
 
                 const isWin = winnerSeat === mySeat;
@@ -3683,6 +3742,9 @@
                         myNickName,
                         lobbyRules,
                         lobbyFirstMode,
+                        lastFirstSeat,
+                        nextOrderMode,
+                        rematchOrderOwner,
                         myReady,
                         oppReady,
                         oppNameCache,
@@ -3800,17 +3862,16 @@
                                 sendPacket({ type: 'START_MATCH', state: gameState });
                             }
                             if (pendingSyncAck) {
-                        sendPacket({
-                            type: 'SYNC_HANDSHAKE',
-                            name: myNickName,
-                            rules: lobbyRules,
-                            ready: myReady,
-                            oppReady: oppReady,
-                            firstMode: lobbyFirstMode,
-                            gameState: gameState || null
-                        });
-                    }
-                    tryAutoStartMatch();
+                                sendPacket({
+                                    type: 'SYNC_HANDSHAKE',
+                                    name: myNickName,
+                                    rules: lobbyRules,
+                                    ready: myReady,
+                                    oppReady: oppReady,
+                                    gameState: gameState || null
+                                });
+                            }
+                            tryAutoStartMatch();
                         } else {
                             if (currentView === 'waiting' && myReady && !gameState) {
                                 sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
@@ -3894,7 +3955,6 @@
                             rules: lobbyRules,
                             ready: myReady,
                             oppReady: oppReady,
-                            firstMode: lobbyFirstMode,
                             gameState: gameState || null
                         });
                         if (pendingMatchAck && gameState) {
@@ -4050,7 +4110,6 @@
                             rules: lobbyRules,
                             ready: myReady,
                             oppReady: oppReady,
-                            firstMode: lobbyFirstMode,
                             gameState: gameState || null
                         });
                         if (pendingMatchAck && gameState) {
@@ -4149,7 +4208,6 @@
                         rules: lobbyRules,
                         ready: myReady,
                         oppReady: oppReady,
-                        firstMode: lobbyFirstMode,
                         gameState: gameState || null
                     });
                     saveSession();
@@ -4163,13 +4221,11 @@
                     if (data.rules) {
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
-                    if (data.firstMode) {
-                        lobbyFirstMode = data.firstMode;
-                    }
                     if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
                     sendPacket({ type: 'SYNC_ACK', ready: myReady });
                     if (data.gameState) {
                         gameState = data.gameState;
+                        if (typeof gameState.firstSeat === 'number') lastFirstSeat = gameState.firstSeat;
                         mySeat = 1;
                         document.getElementById('result-modal').classList.add('hidden');
                         document.getElementById('review-modal').classList.add('hidden');
@@ -4189,18 +4245,7 @@
                     if (data.rules) {
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
-                    if (data.firstMode) {
-                        lobbyFirstMode = data.firstMode;
-                    }
                     if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
-                    if (data.gameState === null || typeof data.gameState === 'undefined') {
-                        gameState = null;
-                        matchLog = [];
-                        selectedCardIds.clear();
-                        document.getElementById('result-modal').classList.add('hidden');
-                        document.getElementById('review-modal').classList.add('hidden');
-                        if (currentView !== 'waiting') switchView('waiting');
-                    }
                     setBadge('connected', '相手入室済み');
                     saveSession();
                     renderWaiting();
@@ -4212,6 +4257,32 @@
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     saveSession();
                     renderWaiting();
+                    return;
+                }
+
+                if (data.type === 'SET_NEXT_ORDER') {
+                    const mode = data.mode;
+                    if (mode === 'me') nextOrderMode = 'opp';
+                    else if (mode === 'opp') nextOrderMode = 'me';
+                    else nextOrderMode = 'swap';
+                    rematchOrderOwner = (typeof data.owner === 'number') ? data.owner : (1 - mySeat);
+                    updateNextOrderUI();
+                    saveSession();
+                    renderWaiting();
+                    return;
+                }
+
+                if (data.type === 'REMATCH_ENTER') {
+                    // 先に待機ルームへ入った方の設定を優先して反映
+                    if (rematchOrderOwner === null) {
+                        rematchOrderOwner = (typeof data.owner === 'number') ? data.owner : (1 - mySeat);
+                        if (data.mode === 'me') nextOrderMode = 'opp';
+                        else if (data.mode === 'opp') nextOrderMode = 'me';
+                        else nextOrderMode = 'swap';
+                        updateNextOrderUI();
+                        saveSession();
+                        renderWaiting();
+                    }
                     return;
                 }
 
@@ -4229,9 +4300,13 @@
                 if (data.type === 'START_MATCH') {
                     cleanupResultEffects();
                     gameState = data.state;
+                    if (gameState && typeof gameState.firstSeat === 'number') {
+                        lastFirstSeat = gameState.firstSeat;
+                    }
                     matchLog = [];
                     mySeat = 1;
                     selectedCardIds.clear();
+                    rematchOrderOwner = null;
                     sendPacket({ type: 'SYNC_ACK', ready: myReady });
                     sendPacket({ type: 'MATCH_ACK' });
                     document.getElementById('result-modal').classList.add('hidden');
@@ -4281,27 +4356,22 @@
                 document.getElementById('wait-rule-katashibari').textContent = lobbyRules.katashibari ? '片縛りON' : '片縛りOFF';
                 document.getElementById('wait-rule-katashibari').className = 'rs-pill' + (lobbyRules.katashibari ? ' active-on' : '');
 
+                updateNextOrderUI();
+
                 const isOppJoined = Boolean((conn && conn.open) || (oppNameCache && oppNameCache !== '待機中...'));
                 const displayOppName = oppNameCache && oppNameCache !== '待機中...'
                     ? oppNameCache
                     : (isOppJoined ? (isHost ? 'ゲスト' : 'ホスト') : '待機中...');
 
-                const hostName = isHost ? myNickName : displayOppName;
-                const guestName = isHost ? displayOppName : myNickName;
-                const hostJoined = isHost ? true : isOppJoined;
-                const guestJoined = isHost ? isOppJoined : true;
-                const hostReady = isHost ? myReady : oppReady;
-                const guestReady = isHost ? oppReady : myReady;
+                const nextFirstSeat = resolveNextFirstSeat();
+                const iAmFirst = (nextFirstSeat === mySeat);
 
-                const isGuestFirst = (lobbyFirstMode === 'guest');
-                const isRandomFirst = (lobbyFirstMode === 'random');
-
-                const firstName = isRandomFirst ? `🎲 ランダム（${hostName}）` : (isGuestFirst ? guestName : hostName);
-                const secondName = isRandomFirst ? `🎲 ランダム（${guestName}）` : (isGuestFirst ? hostName : guestName);
-                const firstJoined = isRandomFirst ? hostJoined : (isGuestFirst ? guestJoined : hostJoined);
-                const secondJoined = isRandomFirst ? guestJoined : (isGuestFirst ? hostJoined : guestJoined);
-                const firstReady = isRandomFirst ? hostReady : (isGuestFirst ? guestReady : hostReady);
-                const secondReady = isRandomFirst ? guestReady : (isGuestFirst ? hostReady : guestReady);
+                const firstName = iAmFirst ? myNickName : displayOppName;
+                const secondName = iAmFirst ? displayOppName : myNickName;
+                const firstJoined = iAmFirst ? true : isOppJoined;
+                const secondJoined = iAmFirst ? isOppJoined : true;
+                const firstReady = iAmFirst ? myReady : oppReady;
+                const secondReady = iAmFirst ? oppReady : myReady;
 
                 document.getElementById('wait-first-name').textContent = firstName;
                 document.getElementById('wait-second-name').textContent = secondName;
@@ -4330,15 +4400,6 @@
                     b2.className = 'seat-badge joined';
                 }
 
-                // ホスト専用の先攻・後攻コントロール表示制御
-                const turnCtrl = document.getElementById('waiting-turn-controls');
-                if (turnCtrl) {
-                    turnCtrl.classList.toggle('hidden', !isHost);
-                    turnCtrl.querySelectorAll('button[data-wait-first]').forEach(btn => {
-                        btn.classList.toggle('active', btn.getAttribute('data-wait-first') === lobbyFirstMode);
-                    });
-                }
-
                 const rBtn = document.getElementById('btn-toggle-ready');
                 rBtn.classList.toggle('is-ready', myReady);
                 document.getElementById('btn-toggle-ready-text').textContent = myReady ? '⏳ 準備完了済み（解除）' : '✅ 準備完了';
@@ -4347,13 +4408,18 @@
             function startOnlineMatchFromHost() {
                 cleanupResultEffects();
                 let firstSeat = 0;
-                if (lobbyFirstMode === 'guest') firstSeat = 1;
-                else if (lobbyFirstMode === 'random') firstSeat = Math.random() < 0.5 ? 0 : 1;
+                if (rematchOrderOwner !== null || lastFirstSeat !== null) {
+                    firstSeat = resolveNextFirstSeat();
+                } else {
+                    if (lobbyFirstMode === 'guest') firstSeat = 1;
+                    else if (lobbyFirstMode === 'random') firstSeat = Math.random() < 0.5 ? 0 : 1;
+                }
 
                 gameState = buildNewGameState(firstSeat, [myNickName, oppNameCache], lobbyRules);
                 matchLog = [];
                 mySeat = 0;
                 selectedCardIds.clear();
+                rematchOrderOwner = null;
                 pendingSyncAck = true;
                 pendingMatchAck = true;
                 sendPacket({ type: 'START_MATCH', state: gameState });
@@ -4365,7 +4431,7 @@
                 renderGame();
             }
 
-            function startAiMatch() {
+            function startAiMatch(useNextOrder = false) {
                 getAudioCtx();
                 cleanupPeerOnly();
                 clearSession();
@@ -4376,7 +4442,8 @@
                 isHost = true;
                 mySeat = 0;
                 myNickName = sanitizeName(document.getElementById('input-player-name').value);
-                gameState = buildNewGameState(0, [myNickName, '大富豪AI'], lobbyRules);
+                const firstSeat = useNextOrder ? resolveNextFirstSeat() : 0;
+                gameState = buildNewGameState(firstSeat, [myNickName, '大富豪AI'], lobbyRules);
                 matchLog = [];
                 selectedCardIds.clear();
                 document.getElementById('result-modal').classList.add('hidden');
@@ -4385,6 +4452,9 @@
                 switchView('game');
                 renderGame();
                 showToast('AI対戦を開始しました！', 'info');
+                if (gameState.turn === 1) {
+                    scheduleAiTurn();
+                }
             }
 
             function leaveToLobby(fromRemote = false) {
@@ -4403,6 +4473,8 @@
                 selectedCardIds.clear();
                 myReady = false;
                 oppReady = false;
+                rematchOrderOwner = null;
+                nextOrderMode = 'swap';
                 oppNameCache = '待機中...';
                 currentRoomId = '';
                 document.getElementById('leave-modal').classList.add('hidden');
@@ -4453,12 +4525,26 @@
                 document.getElementById('btn-katashibari-on').addEventListener('click', () => { lobbyRules.katashibari = true; updateLobbyRuleUI(); });
                 document.getElementById('btn-katashibari-off').addEventListener('click', () => { lobbyRules.katashibari = false; updateLobbyRuleUI(); });
 
-                // 先攻選択
+                // 先攻選択（ホーム）
                 document.querySelectorAll('.host-turn-btn').forEach(btn => {
                     btn.addEventListener('click', () => {
                         document.querySelectorAll('.host-turn-btn').forEach(b => b.classList.remove('active'));
                         btn.classList.add('active');
                         lobbyFirstMode = btn.getAttribute('data-first');
+                    });
+                });
+
+                // 次戦の順番選択（結果モーダル & 待機ルーム共通・リアルタイム連動）
+                document.querySelectorAll('.next-order-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        nextOrderMode = btn.getAttribute('data-next-order');
+                        rematchOrderOwner = mySeat;
+                        updateNextOrderUI();
+                        saveSession();
+                        if (currentView === 'waiting') renderWaiting();
+                        if (playMode === 'online') {
+                            sendPacket({ type: 'SET_NEXT_ORDER', mode: nextOrderMode, owner: mySeat });
+                        }
                     });
                 });
 
@@ -4470,6 +4556,8 @@
                     mySeat = 0;
                     myReady = false;
                     oppReady = false;
+                    rematchOrderOwner = null;
+                    nextOrderMode = lobbyFirstMode === 'guest' ? 'opp' : 'me';
                     oppNameCache = '待機中...';
                     myNickName = sanitizeName(document.getElementById('input-player-name').value);
                     document.getElementById('input-waiting-name').value = myNickName;
@@ -4489,6 +4577,8 @@
                     mySeat = 1;
                     myReady = false;
                     oppReady = false;
+                    rematchOrderOwner = null;
+                    nextOrderMode = 'swap';
                     oppNameCache = 'ホスト';
                     myNickName = sanitizeName(document.getElementById('input-player-name').value);
                     document.getElementById('input-waiting-name').value = myNickName;
@@ -4498,7 +4588,7 @@
                 });
 
                 // AI対戦
-                document.getElementById('btn-ai-mode').addEventListener('click', startAiMatch);
+                document.getElementById('btn-ai-mode').addEventListener('click', () => startAiMatch(false));
 
                 // コピー・SNS招待
                 const copyLink = () => {
@@ -4539,47 +4629,6 @@
                     saveSession();
                     renderWaiting();
                     showToast(`「${next}」に変更しました`, 'success');
-                });
-
-                // 待機ルーム：先攻・後攻の選択（ホスト専用）
-                document.querySelectorAll('#waiting-turn-controls button[data-wait-first]').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        if (!isHost) return;
-                        lobbyFirstMode = btn.getAttribute('data-wait-first');
-                        document.querySelectorAll('.host-turn-btn[data-first]').forEach(b => {
-                            b.classList.toggle('active', b.getAttribute('data-first') === lobbyFirstMode);
-                        });
-                        saveSession();
-                        renderWaiting();
-                        sendPacket({
-                            type: 'SYNC_LOBBY',
-                            name: myNickName,
-                            rules: lobbyRules,
-                            ready: myReady,
-                            oppReady: oppReady,
-                            firstMode: lobbyFirstMode
-                        });
-                    });
-                });
-
-                // 待機ルーム：先攻・後攻ワンタップ入れ替え（ホスト専用）
-                document.getElementById('btn-swap-turn').addEventListener('click', () => {
-                    if (!isHost) return;
-                    lobbyFirstMode = (lobbyFirstMode === 'host') ? 'guest' : 'host';
-                    document.querySelectorAll('.host-turn-btn[data-first]').forEach(b => {
-                        b.classList.toggle('active', b.getAttribute('data-first') === lobbyFirstMode);
-                    });
-                    saveSession();
-                    renderWaiting();
-                    sendPacket({
-                        type: 'SYNC_LOBBY',
-                        name: myNickName,
-                        rules: lobbyRules,
-                        ready: myReady,
-                        oppReady: oppReady,
-                        firstMode: lobbyFirstMode
-                    });
-                    showToast(lobbyFirstMode === 'host' ? '自分先攻に変更しました' : '相手先攻に変更しました', 'info');
                 });
 
                 // 準備完了トグル
@@ -4698,27 +4747,24 @@
                     cleanupResultEffects();
                     document.getElementById('result-modal').classList.add('hidden');
                     if (playMode === 'ai') {
-                        startAiMatch();
+                        startAiMatch(true);
                     } else {
+                        // 再戦時の確実な状態リセット
                         gameState = null;
                         matchLog = [];
                         selectedCardIds.clear();
+                        pendingSyncAck = false;
                         pendingMatchAck = false;
                         myReady = false;
                         oppReady = false;
+                        // 先に待機ルームへ入った方の設定を優先
+                        if (rematchOrderOwner === null) {
+                            rematchOrderOwner = mySeat;
+                        }
+                        sendPacket({ type: 'REMATCH_ENTER', mode: nextOrderMode, owner: rematchOrderOwner });
                         saveSession();
                         switchView('waiting');
                         renderWaiting();
-                        if (isHost) {
-                            sendPacket({
-                                type: 'SYNC_LOBBY',
-                                name: myNickName,
-                                rules: lobbyRules,
-                                ready: myReady,
-                                oppReady: oppReady,
-                                firstMode: lobbyFirstMode
-                            });
-                        }
                     }
                 });
                 document.getElementById('btn-result-home').addEventListener('click', () => leaveToLobby(false));
@@ -4735,6 +4781,7 @@
             function bootstrap() {
                 bindEvents();
                 updateLobbyRuleUI();
+                updateNextOrderUI();
                 const params = new URLSearchParams(window.location.search);
                 const r = params.get('room');
                 if (r) {
@@ -4766,6 +4813,9 @@
                     myNickName = sanitizeName(saved.myNickName);
                     lobbyRules = saved.lobbyRules ? { stair: Boolean(saved.lobbyRules.stair), katashibari: Boolean(saved.lobbyRules.katashibari) } : { stair: false, katashibari: false };
                     lobbyFirstMode = saved.lobbyFirstMode || 'host';
+                    lastFirstSeat = typeof saved.lastFirstSeat === 'number' ? saved.lastFirstSeat : 0;
+                    nextOrderMode = saved.nextOrderMode || 'swap';
+                    rematchOrderOwner = typeof saved.rematchOrderOwner === 'number' ? saved.rematchOrderOwner : null;
                     myReady = Boolean(saved.myReady);
                     oppReady = Boolean(saved.oppReady);
                     oppNameCache = saved.oppNameCache || (isHost ? '待機中...' : 'ホスト');
@@ -4773,6 +4823,7 @@
                     document.getElementById('input-player-name').value = myNickName;
                     document.getElementById('input-waiting-name').value = myNickName;
                     updateLobbyRuleUI();
+                    updateNextOrderUI();
                     if (gameState) {
                         switchView('game');
                         renderGame();
