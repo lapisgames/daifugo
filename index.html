@@ -2207,6 +2207,8 @@
             const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
             const ROOM_ID_LENGTH = 8;
             const HEARTBEAT_INTERVAL_MS = 2200;
+            const PEER_RETRY_MAX = 15;
+            const PEER_RETRY_DELAY_MS = 350;
             const PEER_CONFIG = {
                 debug: 0,
                 config: {
@@ -2245,6 +2247,7 @@
             let peer = null;
             let conn = null;
             let heartbeatTimer = null;
+            let peerRetryTimer = null;
             let aiTimer = null;
             let playMode = 'online'; // 'online' | 'ai'
             let isHost = false;
@@ -2414,6 +2417,25 @@
                 else if (state === 'error') dot.classList.add('rose');
                 else if (state === 'ai') dot.classList.add('indigo');
                 label.textContent = text;
+
+                const waitDot = document.getElementById('wait-status-dot');
+                const waitText = document.getElementById('wait-status-text');
+                if (waitDot && waitText) {
+                    waitDot.className = 'status-dot';
+                    if (state === 'waiting') waitDot.classList.add('amber');
+                    else if (state === 'error') waitDot.classList.add('rose');
+                    else if (state === 'ai') waitDot.classList.add('indigo');
+
+                    if (state === 'connected') {
+                        waitText.textContent = '相手入室済み（お互い準備完了で開始）';
+                    } else if (state === 'error') {
+                        waitText.textContent = text;
+                    } else if (text === '接続中...') {
+                        waitText.textContent = 'ホストへ自動接続しています...';
+                    } else {
+                        waitText.textContent = '対戦相手の入室を待っています';
+                    }
+                }
             }
 
             function showBubble(isTop, text) {
@@ -3363,6 +3385,8 @@
             function cleanupPeer() {
                 clearInterval(heartbeatTimer);
                 heartbeatTimer = null;
+                clearTimeout(peerRetryTimer);
+                peerRetryTimer = null;
                 clearTimeout(aiTimer);
                 aiTimer = null;
                 if (conn) { try { conn.close(); } catch (e) {} conn = null; }
@@ -3378,9 +3402,18 @@
                 }, HEARTBEAT_INTERVAL_MS);
             }
 
-            function initHostPeer(roomId) {
+            function initHostPeer(roomId, retryCount = 0) {
                 if (typeof Peer === 'undefined') {
-                    showToast('通信ライブラリ読み込み中です。少し待ってからお試しください', 'warning');
+                    if (retryCount < PEER_RETRY_MAX) {
+                        setBadge('waiting', '通信準備中...');
+                        clearTimeout(peerRetryTimer);
+                        peerRetryTimer = setTimeout(() => {
+                            if (!intentionalLeave) initHostPeer(roomId, retryCount + 1);
+                        }, PEER_RETRY_DELAY_MS);
+                    } else {
+                        setBadge('error', '通信読込失敗');
+                        showToast('通信ライブラリの読み込みに失敗しました', 'error');
+                    }
                     return;
                 }
                 cleanupPeer();
@@ -3406,16 +3439,25 @@
                     if (err.type === 'unavailable-id') {
                         const newId = generateRoomId();
                         showToast('ID重複のため再発行しました', 'warning');
-                        initHostPeer(newId);
+                        initHostPeer(newId, 0);
                     } else {
                         setBadge('error', '接続エラー');
                     }
                 });
             }
 
-            function initGuestPeer(roomId) {
+            function initGuestPeer(roomId, retryCount = 0) {
                 if (typeof Peer === 'undefined') {
-                    showToast('通信ライブラリ読み込み中です', 'warning');
+                    if (retryCount < PEER_RETRY_MAX) {
+                        setBadge('waiting', '接続中...');
+                        clearTimeout(peerRetryTimer);
+                        peerRetryTimer = setTimeout(() => {
+                            if (!intentionalLeave) initGuestPeer(roomId, retryCount + 1);
+                        }, PEER_RETRY_DELAY_MS);
+                    } else {
+                        setBadge('error', '通信読込失敗');
+                        showToast('通信ライブラリの読み込みに失敗しました', 'error');
+                    }
                     return;
                 }
                 cleanupPeer();
@@ -3445,13 +3487,16 @@
                     } else {
                         sendPacket({ type: 'SYNC_LOBBY', name: myNickName, rules: lobbyRules, ready: myReady });
                     }
+                    renderWaiting();
                 });
                 conn.on('data', handlePacket);
                 conn.on('close', () => {
                     if (intentionalLeave) return;
                     conn = null;
+                    oppReady = false;
                     setBadge('waiting', '切断されました');
                     showToast('相手との接続が切れました', 'warning');
+                    renderWaiting();
                 });
             }
 
@@ -3462,6 +3507,7 @@
 
                 if (data.type === 'HELLO_GUEST' && isHost) {
                     oppNameCache = sanitizeName(data.name);
+                    setBadge('connected', '相手入室済み');
                     showToast(`${oppNameCache} が入室しました！`, 'success');
                     playSfx('chat');
                     sendPacket({ type: 'SYNC_LOBBY', name: myNickName, rules: lobbyRules, ready: myReady });
@@ -3471,14 +3517,18 @@
 
                 if (data.type === 'SYNC_LOBBY' && !isHost) {
                     oppNameCache = sanitizeName(data.name);
-                    lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
+                    if (data.rules) {
+                        lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
+                    }
                     oppReady = Boolean(data.ready);
+                    setBadge('connected', '相手入室済み');
                     renderWaiting();
                     return;
                 }
 
                 if (data.type === 'UPDATE_NAME') {
                     oppNameCache = sanitizeName(data.name);
+                    setBadge('connected', '相手入室済み');
                     renderWaiting();
                     return;
                 }
@@ -3541,8 +3591,15 @@
                 document.getElementById('wait-rule-katashibari').textContent = lobbyRules.katashibari ? '片縛りON' : '片縛りOFF';
                 document.getElementById('wait-rule-katashibari').className = 'rs-pill' + (lobbyRules.katashibari ? ' active-on' : '');
 
-                const firstName = isHost ? myNickName : oppNameCache;
-                const secondName = isHost ? oppNameCache : myNickName;
+                const isOppJoined = Boolean((conn && conn.open) || (oppNameCache && oppNameCache !== '待機中...'));
+                const displayOppName = oppNameCache && oppNameCache !== '待機中...'
+                    ? oppNameCache
+                    : (isOppJoined ? (isHost ? 'ゲスト' : 'ホスト') : '待機中...');
+
+                const firstName = isHost ? myNickName : displayOppName;
+                const secondName = isHost ? displayOppName : myNickName;
+                const firstJoined = isHost ? true : isOppJoined;
+                const secondJoined = isHost ? isOppJoined : true;
                 const firstReady = isHost ? myReady : oppReady;
                 const secondReady = isHost ? oppReady : myReady;
 
@@ -3550,12 +3607,28 @@
                 document.getElementById('wait-second-name').textContent = secondName;
 
                 const b1 = document.getElementById('wait-first-badge');
-                b1.textContent = firstReady ? '準備完了 ✔' : '準備中...';
-                b1.className = 'seat-badge ' + (firstReady ? 'ready' : 'joined');
+                if (!firstJoined) {
+                    b1.textContent = '未入室';
+                    b1.className = 'seat-badge';
+                } else if (firstReady) {
+                    b1.textContent = '準備完了 ✔';
+                    b1.className = 'seat-badge ready';
+                } else {
+                    b1.textContent = '入室済み／準備中...';
+                    b1.className = 'seat-badge joined';
+                }
 
                 const b2 = document.getElementById('wait-second-badge');
-                b2.textContent = secondName === '待機中...' ? '未入室' : (secondReady ? '準備完了 ✔' : '準備中...');
-                b2.className = 'seat-badge ' + (secondName === '待機中...' ? '' : (secondReady ? 'ready' : 'joined'));
+                if (!secondJoined) {
+                    b2.textContent = '未入室';
+                    b2.className = 'seat-badge';
+                } else if (secondReady) {
+                    b2.textContent = '準備完了 ✔';
+                    b2.className = 'seat-badge ready';
+                } else {
+                    b2.textContent = '入室済み／準備中...';
+                    b2.className = 'seat-badge joined';
+                }
 
                 const rBtn = document.getElementById('btn-toggle-ready');
                 rBtn.classList.toggle('is-ready', myReady);
@@ -3878,6 +3951,21 @@
                 if (r) {
                     const clean = r.toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, '').slice(0, 8);
                     document.getElementById('input-room-id').value = clean;
+                    if (clean.length >= 4) {
+                        playMode = 'online';
+                        isHost = false;
+                        mySeat = 1;
+                        myReady = false;
+                        oppReady = false;
+                        oppNameCache = 'ホスト';
+                        myNickName = sanitizeName(document.getElementById('input-player-name').value);
+                        document.getElementById('input-player-name').value = myNickName;
+                        document.getElementById('input-waiting-name').value = myNickName;
+                        switchView('waiting');
+                        renderWaiting();
+                        initGuestPeer(clean);
+                        return;
+                    }
                 }
                 switchView('lobby');
             }
