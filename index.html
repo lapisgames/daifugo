@@ -2383,7 +2383,9 @@
             let aiTimer = null;
             let lastPongAt = 0;
             let pendingSyncAck = false;
+            let pendingMatchAck = false;
             let isReconnecting = false;
+            let currentView = 'lobby';
             const TAB_INSTANCE_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
             let playMode = 'online'; // 'online' | 'ai'
@@ -2534,6 +2536,7 @@
             }
 
             function switchView(name) {
+                currentView = name;
                 document.getElementById('screenLobby').classList.toggle('hidden', name !== 'lobby');
                 document.getElementById('screenWaiting').classList.toggle('hidden', name !== 'waiting');
                 document.getElementById('screenGame').classList.toggle('hidden', name !== 'game');
@@ -3764,6 +3767,12 @@
                 }
             }
 
+            function tryAutoStartMatch() {
+                if (playMode === 'online' && isHost && myReady && oppReady && currentView === 'waiting' && !gameState && conn && conn.open) {
+                    startOnlineMatchFromHost();
+                }
+            }
+
             function startHeartbeat() {
                 clearInterval(heartbeatTimer);
                 heartbeatTimer = setInterval(() => {
@@ -3771,14 +3780,24 @@
                         sendPacket({ type: 'PING', ts: Date.now() });
                         if (isHost) {
                             refreshHostLock();
+                            if (pendingMatchAck && gameState) {
+                                sendPacket({ type: 'START_MATCH', state: gameState });
+                            }
                             if (pendingSyncAck) {
                                 sendPacket({
                                     type: 'SYNC_HANDSHAKE',
                                     name: myNickName,
                                     rules: lobbyRules,
                                     ready: myReady,
+                                    oppReady: oppReady,
                                     gameState: gameState || null
                                 });
+                            }
+                            tryAutoStartMatch();
+                        } else {
+                            if (currentView === 'waiting' && myReady && !gameState) {
+                                sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
+                                sendPacket({ type: 'READY', ready: myReady });
                             }
                         }
                     }
@@ -3846,6 +3865,27 @@
                     triggerAutoReconnect();
                 } else {
                     sendPacket({ type: 'PING', ts: Date.now() });
+                    if (!isHost) {
+                        if (currentView === 'waiting' && myReady && !gameState) {
+                            sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
+                            sendPacket({ type: 'READY', ready: myReady });
+                        }
+                    } else {
+                        sendPacket({
+                            type: 'SYNC_HANDSHAKE',
+                            name: myNickName,
+                            rules: lobbyRules,
+                            ready: myReady,
+                            oppReady: oppReady,
+                            gameState: gameState || null
+                        });
+                        if (pendingMatchAck && gameState) {
+                            sendPacket({ type: 'START_MATCH', state: gameState });
+                        }
+                        if (currentView === 'waiting') {
+                            tryAutoStartMatch();
+                        }
+                    }
                 }
             }
 
@@ -3976,7 +4016,7 @@
                     lastPongAt = Date.now();
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     if (!isHost) {
-                        sendPacket({ type: 'HELLO_GUEST', name: myNickName });
+                        sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                     } else {
                         pendingSyncAck = true;
                         sendPacket({
@@ -3984,8 +4024,13 @@
                             name: myNickName,
                             rules: lobbyRules,
                             ready: myReady,
+                            oppReady: oppReady,
                             gameState: gameState || null
                         });
+                        if (pendingMatchAck && gameState) {
+                            sendPacket({ type: 'START_MATCH', state: gameState });
+                        }
+                        tryAutoStartMatch();
                     }
                     renderWaiting();
                 });
@@ -4015,10 +4060,36 @@
                     sendPacket({ type: 'PONG', ts: Date.now() });
                     return;
                 }
-                if (data.type === 'PONG') return;
+                if (data.type === 'PONG') {
+                    if (isHost) {
+                        if (currentView === 'waiting' && myReady && oppReady) {
+                            tryAutoStartMatch();
+                        }
+                        if (pendingMatchAck && gameState) {
+                            sendPacket({ type: 'START_MATCH', state: gameState });
+                        }
+                    } else {
+                        if (currentView === 'waiting' && myReady && !gameState) {
+                            sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
+                            sendPacket({ type: 'READY', ready: myReady });
+                        }
+                    }
+                    return;
+                }
+
+                if (data.type === 'MATCH_ACK' && isHost) {
+                    pendingMatchAck = false;
+                    return;
+                }
 
                 if (data.type === 'SYNC_ACK' && isHost) {
                     pendingSyncAck = false;
+                    if (typeof data.ready === 'boolean') {
+                        oppReady = Boolean(data.ready);
+                    }
+                    saveSession();
+                    renderWaiting();
+                    tryAutoStartMatch();
                     return;
                 }
 
@@ -4030,6 +4101,9 @@
 
                 if (data.type === 'HELLO_GUEST' && isHost) {
                     oppNameCache = sanitizeName(data.name);
+                    if (typeof data.ready === 'boolean') {
+                        oppReady = Boolean(data.ready);
+                    }
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     showToast(`${oppNameCache} が入室しました！`, 'success');
                     playSfx('chat');
@@ -4039,10 +4113,12 @@
                         name: myNickName,
                         rules: lobbyRules,
                         ready: myReady,
+                        oppReady: oppReady,
                         gameState: gameState || null
                     });
                     saveSession();
                     renderWaiting();
+                    tryAutoStartMatch();
                     return;
                 }
 
@@ -4052,7 +4128,7 @@
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
                     if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
-                    sendPacket({ type: 'SYNC_ACK' });
+                    sendPacket({ type: 'SYNC_ACK', ready: myReady });
                     if (data.gameState) {
                         gameState = data.gameState;
                         mySeat = 1;
@@ -4074,7 +4150,7 @@
                     if (data.rules) {
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
-                    oppReady = Boolean(data.ready);
+                    if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
                     setBadge('connected', '相手入室済み');
                     saveSession();
                     renderWaiting();
@@ -4094,8 +4170,8 @@
                     if (oppReady) playSfx('chat');
                     saveSession();
                     renderWaiting();
-                    if (isHost && myReady && oppReady) {
-                        startOnlineMatchFromHost();
+                    if (isHost) {
+                        tryAutoStartMatch();
                     }
                     return;
                 }
@@ -4106,7 +4182,8 @@
                     matchLog = [];
                     mySeat = 1;
                     selectedCardIds.clear();
-                    sendPacket({ type: 'SYNC_ACK' });
+                    sendPacket({ type: 'SYNC_ACK', ready: myReady });
+                    sendPacket({ type: 'MATCH_ACK' });
                     document.getElementById('result-modal').classList.add('hidden');
                     document.getElementById('review-modal').classList.add('hidden');
                     setBadge('connected', '対戦中');
@@ -4209,6 +4286,7 @@
                 mySeat = 0;
                 selectedCardIds.clear();
                 pendingSyncAck = true;
+                pendingMatchAck = true;
                 sendPacket({ type: 'START_MATCH', state: gameState });
                 document.getElementById('result-modal').classList.add('hidden');
                 document.getElementById('review-modal').classList.add('hidden');
@@ -4224,6 +4302,7 @@
                 clearSession();
                 releaseHostLock();
                 cleanupResultEffects();
+                pendingMatchAck = false;
                 playMode = 'ai';
                 isHost = true;
                 mySeat = 0;
@@ -4249,6 +4328,7 @@
                 cleanupPeerOnly();
                 cleanupResultEffects();
                 pendingSyncAck = false;
+                pendingMatchAck = false;
                 gameState = null;
                 matchLog = [];
                 selectedCardIds.clear();
@@ -4399,8 +4479,8 @@
                     saveSession();
                     renderWaiting();
                     sendPacket({ type: 'READY', ready: myReady });
-                    if (isHost && myReady && oppReady) {
-                        startOnlineMatchFromHost();
+                    if (isHost) {
+                        tryAutoStartMatch();
                     }
                 });
 
@@ -4512,6 +4592,7 @@
                     } else {
                         myReady = false;
                         oppReady = false;
+                        pendingMatchAck = false;
                         saveSession();
                         switchView('waiting');
                         renderWaiting();
