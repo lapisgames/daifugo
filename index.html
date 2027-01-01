@@ -2326,11 +2326,18 @@
             // 1. 定数・基本設定
             // =========================================================
             const PEER_PREFIX = 'hyper-daifugo-';
+            const STORAGE_KEY = 'hyper_daifugo_session_v1';
+            const ACTIVE_HOST_LOCK_KEY = 'hyper_daifugo_host_lock_v1';
             const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
             const ROOM_ID_LENGTH = 8;
-            const HEARTBEAT_INTERVAL_MS = 2200;
+
+            const HEARTBEAT_INTERVAL_MS = 2000;
+            const HEALTH_CHECK_INTERVAL_MS = 2500;
+            const SILENT_RETRY_INTERVAL_MS = 1500;
+            const RECONNECT_TIMEOUT_MS = 4000;
             const PEER_RETRY_MAX = 15;
             const PEER_RETRY_DELAY_MS = 350;
+
             const PEER_CONFIG = {
                 debug: 0,
                 config: {
@@ -2369,8 +2376,16 @@
             let peer = null;
             let conn = null;
             let heartbeatTimer = null;
+            let healthCheckTimer = null;
+            let silentRetryTimer = null;
             let peerRetryTimer = null;
+            let reconnectTimeoutTimer = null;
             let aiTimer = null;
+            let lastPongAt = 0;
+            let pendingSyncAck = false;
+            let isReconnecting = false;
+            const TAB_INSTANCE_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
             let playMode = 'online'; // 'online' | 'ai'
             let isHost = false;
             let currentRoomId = '';
@@ -3354,6 +3369,7 @@
                     sendPacket({ type: 'ACTION_PLAY', seat, cardIds });
                 }
 
+                saveSession();
                 renderGame();
                 if (playMode === 'ai' && gameState.turn === 1 && gameState.winner === null) {
                     scheduleAiTurn();
@@ -3398,6 +3414,7 @@
                     sendPacket({ type: 'ACTION_PASS', seat });
                 }
 
+                saveSession();
                 renderGame();
                 if (playMode === 'ai' && gameState.turn === 1 && gameState.winner === null) {
                     scheduleAiTurn();
@@ -3636,24 +3653,115 @@
             }
 
             // =========================================================
-            // 5. PeerJS / WebRTC 通信 & 待機ルーム
+            // 5. PeerJS / WebRTC 通信 & 待機ルーム（四目並べ同等・高信頼基盤）
             // =========================================================
+            function saveSession() {
+                if (playMode !== 'online' || !currentRoomId || intentionalLeave) return;
+                try {
+                    const data = {
+                        roomId: currentRoomId,
+                        isHost,
+                        myNickName,
+                        lobbyRules,
+                        lobbyFirstMode,
+                        myReady,
+                        oppReady,
+                        oppNameCache,
+                        gameState,
+                        updatedAt: Date.now()
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                } catch (e) {}
+            }
+
+            function loadSession() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return null;
+                    const data = JSON.parse(raw);
+                    if (!data || !data.roomId || Date.now() - (data.updatedAt || 0) > 1000 * 60 * 60 * 3) {
+                        localStorage.removeItem(STORAGE_KEY);
+                        return null;
+                    }
+                    return data;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function clearSession() {
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            }
+
+            function acquireHostLock(roomId) {
+                try {
+                    const raw = localStorage.getItem(ACTIVE_HOST_LOCK_KEY);
+                    if (raw) {
+                        const lock = JSON.parse(raw);
+                        if (lock && lock.roomId === roomId && lock.tabId !== TAB_INSTANCE_ID && (Date.now() - lock.ts < 8000)) {
+                            return false;
+                        }
+                    }
+                    localStorage.setItem(ACTIVE_HOST_LOCK_KEY, JSON.stringify({ roomId, tabId: TAB_INSTANCE_ID, ts: Date.now() }));
+                    return true;
+                } catch (e) {
+                    return true;
+                }
+            }
+
+            function refreshHostLock() {
+                if (!isHost || !currentRoomId || playMode !== 'online') return;
+                try {
+                    localStorage.setItem(ACTIVE_HOST_LOCK_KEY, JSON.stringify({ roomId: currentRoomId, tabId: TAB_INSTANCE_ID, ts: Date.now() }));
+                } catch (e) {}
+            }
+
+            function releaseHostLock() {
+                try {
+                    const raw = localStorage.getItem(ACTIVE_HOST_LOCK_KEY);
+                    if (raw) {
+                        const lock = JSON.parse(raw);
+                        if (lock && lock.tabId === TAB_INSTANCE_ID) {
+                            localStorage.removeItem(ACTIVE_HOST_LOCK_KEY);
+                        }
+                    }
+                } catch (e) {}
+            }
+
             function sendPacket(payload) {
                 if (playMode === 'online' && conn && conn.open) {
-                    try { conn.send(payload); return true; } catch (e) { return false; }
+                    try {
+                        conn.send(payload);
+                        return true;
+                    } catch (e) {
+                        return false;
+                    }
                 }
                 return false;
             }
 
-            function cleanupPeer() {
+            function cleanupPeerOnly() {
                 clearInterval(heartbeatTimer);
                 heartbeatTimer = null;
+                clearInterval(healthCheckTimer);
+                healthCheckTimer = null;
+                clearTimeout(silentRetryTimer);
+                silentRetryTimer = null;
                 clearTimeout(peerRetryTimer);
                 peerRetryTimer = null;
+                clearTimeout(reconnectTimeoutTimer);
+                reconnectTimeoutTimer = null;
                 clearTimeout(aiTimer);
                 aiTimer = null;
-                if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-                if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+                isReconnecting = false;
+                if (conn) {
+                    try { conn.close(); } catch (e) {}
+                    conn = null;
+                }
+                if (peer) {
+                    try { peer.destroy(); } catch (e) {}
+                    peer = null;
+                }
             }
 
             function startHeartbeat() {
@@ -3661,8 +3769,84 @@
                 heartbeatTimer = setInterval(() => {
                     if (playMode === 'online' && conn && conn.open) {
                         sendPacket({ type: 'PING', ts: Date.now() });
+                        if (isHost) {
+                            refreshHostLock();
+                            if (pendingSyncAck) {
+                                sendPacket({
+                                    type: 'SYNC_HANDSHAKE',
+                                    name: myNickName,
+                                    rules: lobbyRules,
+                                    ready: myReady,
+                                    gameState: gameState || null
+                                });
+                            }
+                        }
                     }
                 }, HEARTBEAT_INTERVAL_MS);
+            }
+
+            function startHealthCheck() {
+                clearInterval(healthCheckTimer);
+                lastPongAt = Date.now();
+                healthCheckTimer = setInterval(() => {
+                    if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
+                    if (!conn || !conn.open) {
+                        if (!isHost && !isReconnecting) scheduleGuestReconnect();
+                        return;
+                    }
+                    const elapsed = Date.now() - lastPongAt;
+                    if (elapsed > RECONNECT_TIMEOUT_MS + HEARTBEAT_INTERVAL_MS) {
+                        triggerAutoReconnect();
+                    }
+                }, HEALTH_CHECK_INTERVAL_MS);
+            }
+
+            function triggerAutoReconnect() {
+                if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
+                if (isReconnecting) return;
+                isReconnecting = true;
+                setBadge('waiting', '再接続中...');
+                clearTimeout(reconnectTimeoutTimer);
+                reconnectTimeoutTimer = setTimeout(() => {
+                    isReconnecting = false;
+                }, RECONNECT_TIMEOUT_MS);
+
+                if (isHost) {
+                    if (peer && !peer.destroyed) {
+                        if (peer.disconnected) {
+                            try { peer.reconnect(); } catch (e) { initHostPeer(currentRoomId, 0); }
+                        }
+                        isReconnecting = false;
+                    } else {
+                        initHostPeer(currentRoomId, 0);
+                    }
+                } else {
+                    scheduleGuestReconnect();
+                }
+            }
+
+            function scheduleGuestReconnect() {
+                if (playMode !== 'online' || isHost || intentionalLeave || !currentRoomId) return;
+                clearTimeout(silentRetryTimer);
+                silentRetryTimer = setTimeout(() => {
+                    silentRetryTimer = null;
+                    if (intentionalLeave || playMode !== 'online' || isHost) return;
+                    if (conn && conn.open) {
+                        isReconnecting = false;
+                        return;
+                    }
+                    initGuestPeer(currentRoomId, 0);
+                }, SILENT_RETRY_INTERVAL_MS);
+            }
+
+            function handlePageResume() {
+                if (document.hidden) return;
+                if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
+                if (!conn || !conn.open) {
+                    triggerAutoReconnect();
+                } else {
+                    sendPacket({ type: 'PING', ts: Date.now() });
+                }
             }
 
             function initHostPeer(roomId, retryCount = 0) {
@@ -3679,30 +3863,59 @@
                     }
                     return;
                 }
-                cleanupPeer();
+                if (!acquireHostLock(roomId)) {
+                    showToast('別タブでホスト起動中のため新しいルームを作成します', 'warning');
+                    roomId = generateRoomId();
+                }
+                cleanupPeerOnly();
                 intentionalLeave = false;
                 currentRoomId = roomId;
                 document.getElementById('header-room-id').textContent = roomId;
                 document.getElementById('waiting-room-id').textContent = roomId;
                 setBadge('waiting', '接続待ち');
+                saveSession();
 
                 peer = new Peer(PEER_PREFIX + roomId, PEER_CONFIG);
                 peer.on('open', () => {
                     startHeartbeat();
+                    startHealthCheck();
+                    refreshHostLock();
+                });
+                peer.on('disconnected', () => {
+                    if (!intentionalLeave && peer && !peer.destroyed) {
+                        setTimeout(() => {
+                            if (!intentionalLeave && peer && peer.disconnected && !peer.destroyed) {
+                                try { peer.reconnect(); } catch (e) {}
+                            }
+                        }, 800);
+                    }
                 });
                 peer.on('connection', (incoming) => {
                     if (conn && conn.open) {
-                        try { incoming.close(); } catch (e) {}
-                        return;
+                        if (conn.peer === incoming.peer) {
+                            try { conn.close(); } catch (e) {}
+                            conn = null;
+                        } else {
+                            try {
+                                incoming.on('open', () => {
+                                    try { incoming.send({ type: 'ROOM_FULL' }); } catch (e) {}
+                                    setTimeout(() => { try { incoming.close(); } catch (e) {} }, 150);
+                                });
+                            } catch (e) {}
+                            return;
+                        }
                     }
                     setupConn(incoming);
                 });
                 peer.on('error', (err) => {
                     if (intentionalLeave) return;
-                    if (err.type === 'unavailable-id') {
+                    if (err && err.type === 'unavailable-id') {
                         const newId = generateRoomId();
                         showToast('ID重複のため再発行しました', 'warning');
                         initHostPeer(newId, 0);
+                    } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'disconnected')) {
+                        setBadge('waiting', '再接続中...');
+                        triggerAutoReconnect();
                     } else {
                         setBadge('error', '接続エラー');
                     }
@@ -3723,32 +3936,56 @@
                     }
                     return;
                 }
-                cleanupPeer();
+                cleanupPeerOnly();
                 intentionalLeave = false;
                 currentRoomId = roomId;
                 document.getElementById('header-room-id').textContent = roomId;
                 document.getElementById('waiting-room-id').textContent = roomId;
                 setBadge('waiting', '接続中...');
+                saveSession();
 
                 peer = new Peer(PEER_CONFIG);
                 peer.on('open', () => {
                     startHeartbeat();
+                    startHealthCheck();
                     const outgoing = peer.connect(PEER_PREFIX + roomId, { reliable: true });
                     setupConn(outgoing);
                 });
-                peer.on('error', () => {
-                    if (!intentionalLeave) setBadge('error', '接続失敗');
+                peer.on('disconnected', () => {
+                    if (!intentionalLeave && peer && !peer.destroyed) {
+                        scheduleGuestReconnect();
+                    }
+                });
+                peer.on('error', (err) => {
+                    if (intentionalLeave) return;
+                    if (err && err.type === 'peer-unavailable') {
+                        setBadge('error', 'ルームが見つかりません');
+                        showToast('ルームが見つからないか、ホストが準備中です', 'warning');
+                        scheduleGuestReconnect();
+                    } else {
+                        setBadge('waiting', '再接続中...');
+                        scheduleGuestReconnect();
+                    }
                 });
             }
 
             function setupConn(c) {
                 conn = c;
                 conn.on('open', () => {
-                    setBadge('connected', '相手入室済み');
+                    isReconnecting = false;
+                    lastPongAt = Date.now();
+                    setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     if (!isHost) {
                         sendPacket({ type: 'HELLO_GUEST', name: myNickName });
                     } else {
-                        sendPacket({ type: 'SYNC_LOBBY', name: myNickName, rules: lobbyRules, ready: myReady });
+                        pendingSyncAck = true;
+                        sendPacket({
+                            type: 'SYNC_HANDSHAKE',
+                            name: myNickName,
+                            rules: lobbyRules,
+                            ready: myReady,
+                            gameState: gameState || null
+                        });
                     }
                     renderWaiting();
                 });
@@ -3756,25 +3993,79 @@
                 conn.on('close', () => {
                     if (intentionalLeave) return;
                     conn = null;
+                    pendingSyncAck = false;
                     oppReady = false;
-                    setBadge('waiting', '切断されました');
-                    showToast('相手との接続が切れました', 'warning');
+                    setBadge('waiting', '切断・再接続待ち');
+                    showToast('相手との接続が切れました。再接続を待機しています', 'warning');
+                    if (!isHost) scheduleGuestReconnect();
                     renderWaiting();
+                });
+                conn.on('error', () => {
+                    if (intentionalLeave) return;
+                    setBadge('waiting', '再接続中...');
+                    if (!isHost) scheduleGuestReconnect();
                 });
             }
 
             function handlePacket(data) {
                 if (!data || typeof data !== 'object') return;
-                if (data.type === 'PING') { sendPacket({ type: 'PONG' }); return; }
+                lastPongAt = Date.now();
+
+                if (data.type === 'PING') {
+                    sendPacket({ type: 'PONG', ts: Date.now() });
+                    return;
+                }
                 if (data.type === 'PONG') return;
+
+                if (data.type === 'SYNC_ACK' && isHost) {
+                    pendingSyncAck = false;
+                    return;
+                }
+
+                if (data.type === 'ROOM_FULL') {
+                    showToast('このルームは満員です', 'error');
+                    leaveToLobby(true);
+                    return;
+                }
 
                 if (data.type === 'HELLO_GUEST' && isHost) {
                     oppNameCache = sanitizeName(data.name);
-                    setBadge('connected', '相手入室済み');
+                    setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     showToast(`${oppNameCache} が入室しました！`, 'success');
                     playSfx('chat');
-                    sendPacket({ type: 'SYNC_LOBBY', name: myNickName, rules: lobbyRules, ready: myReady });
+                    pendingSyncAck = true;
+                    sendPacket({
+                        type: 'SYNC_HANDSHAKE',
+                        name: myNickName,
+                        rules: lobbyRules,
+                        ready: myReady,
+                        gameState: gameState || null
+                    });
+                    saveSession();
                     renderWaiting();
+                    return;
+                }
+
+                if ((data.type === 'SYNC_HANDSHAKE' || data.type === 'SYNC_STATE') && !isHost) {
+                    if (data.name) oppNameCache = sanitizeName(data.name);
+                    if (data.rules) {
+                        lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
+                    }
+                    if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
+                    sendPacket({ type: 'SYNC_ACK' });
+                    if (data.gameState) {
+                        gameState = data.gameState;
+                        mySeat = 1;
+                        document.getElementById('result-modal').classList.add('hidden');
+                        document.getElementById('review-modal').classList.add('hidden');
+                        setBadge('connected', '対戦中');
+                        switchView('game');
+                        renderGame();
+                    } else {
+                        setBadge('connected', '相手入室済み');
+                        renderWaiting();
+                    }
+                    saveSession();
                     return;
                 }
 
@@ -3785,13 +4076,15 @@
                     }
                     oppReady = Boolean(data.ready);
                     setBadge('connected', '相手入室済み');
+                    saveSession();
                     renderWaiting();
                     return;
                 }
 
                 if (data.type === 'UPDATE_NAME') {
                     oppNameCache = sanitizeName(data.name);
-                    setBadge('connected', '相手入室済み');
+                    setBadge('connected', gameState ? '対戦中' : '相手入室済み');
+                    saveSession();
                     renderWaiting();
                     return;
                 }
@@ -3799,6 +4092,7 @@
                 if (data.type === 'READY') {
                     oppReady = Boolean(data.ready);
                     if (oppReady) playSfx('chat');
+                    saveSession();
                     renderWaiting();
                     if (isHost && myReady && oppReady) {
                         startOnlineMatchFromHost();
@@ -3812,9 +4106,11 @@
                     matchLog = [];
                     mySeat = 1;
                     selectedCardIds.clear();
+                    sendPacket({ type: 'SYNC_ACK' });
                     document.getElementById('result-modal').classList.add('hidden');
                     document.getElementById('review-modal').classList.add('hidden');
                     setBadge('connected', '対戦中');
+                    saveSession();
                     switchView('game');
                     renderGame();
                     return;
@@ -3822,11 +4118,13 @@
 
                 if (data.type === 'ACTION_PLAY') {
                     executePlay(data.seat, data.cardIds, true);
+                    saveSession();
                     return;
                 }
 
                 if (data.type === 'ACTION_PASS') {
                     executePass(data.seat, true);
+                    saveSession();
                     return;
                 }
 
@@ -3845,6 +4143,7 @@
 
                 if (data.type === 'PEER_LEFT') {
                     showToast('相手がルームから退出しました', 'warning');
+                    clearSession();
                     leaveToLobby(true);
                 }
             }
@@ -3909,17 +4208,21 @@
                 matchLog = [];
                 mySeat = 0;
                 selectedCardIds.clear();
+                pendingSyncAck = true;
                 sendPacket({ type: 'START_MATCH', state: gameState });
                 document.getElementById('result-modal').classList.add('hidden');
                 document.getElementById('review-modal').classList.add('hidden');
                 setBadge('connected', '対戦中');
+                saveSession();
                 switchView('game');
                 renderGame();
             }
 
             function startAiMatch() {
                 getAudioCtx();
-                cleanupPeer();
+                cleanupPeerOnly();
+                clearSession();
+                releaseHostLock();
                 cleanupResultEffects();
                 playMode = 'ai';
                 isHost = true;
@@ -3941,8 +4244,11 @@
                 if (!fromRemote && playMode === 'online' && conn && conn.open) {
                     sendPacket({ type: 'PEER_LEFT' });
                 }
-                cleanupPeer();
+                clearSession();
+                releaseHostLock();
+                cleanupPeerOnly();
                 cleanupResultEffects();
+                pendingSyncAck = false;
                 gameState = null;
                 matchLog = [];
                 selectedCardIds.clear();
@@ -4081,6 +4387,7 @@
                     myNickName = next;
                     document.getElementById('input-waiting-name').value = next;
                     sendPacket({ type: 'UPDATE_NAME', name: next });
+                    saveSession();
                     renderWaiting();
                     showToast(`「${next}」に変更しました`, 'success');
                 });
@@ -4089,6 +4396,7 @@
                 document.getElementById('btn-toggle-ready').addEventListener('click', () => {
                     myReady = !myReady;
                     if (myReady) playSfx('chat');
+                    saveSession();
                     renderWaiting();
                     sendPacket({ type: 'READY', ready: myReady });
                     if (isHost && myReady && oppReady) {
@@ -4204,11 +4512,19 @@
                     } else {
                         myReady = false;
                         oppReady = false;
+                        saveSession();
                         switchView('waiting');
                         renderWaiting();
                     }
                 });
                 document.getElementById('btn-result-home').addEventListener('click', () => leaveToLobby(false));
+
+                // ページ復帰・ネットワーク復帰時の自動再接続
+                document.addEventListener('visibilitychange', handlePageResume);
+                window.addEventListener('pageshow', handlePageResume);
+                window.addEventListener('focus', handlePageResume);
+                window.addEventListener('online', handlePageResume);
+                window.addEventListener('beforeunload', releaseHostLock);
             }
 
             // 起動
@@ -4236,6 +4552,35 @@
                         return;
                     }
                 }
+
+                // 保存セッションがあれば復元・自動再接続
+                const saved = loadSession();
+                if (saved && saved.roomId) {
+                    playMode = 'online';
+                    isHost = Boolean(saved.isHost);
+                    mySeat = isHost ? 0 : 1;
+                    myNickName = sanitizeName(saved.myNickName);
+                    lobbyRules = saved.lobbyRules ? { stair: Boolean(saved.lobbyRules.stair), katashibari: Boolean(saved.lobbyRules.katashibari) } : { stair: false, katashibari: false };
+                    lobbyFirstMode = saved.lobbyFirstMode || 'host';
+                    myReady = Boolean(saved.myReady);
+                    oppReady = Boolean(saved.oppReady);
+                    oppNameCache = saved.oppNameCache || (isHost ? '待機中...' : 'ホスト');
+                    gameState = saved.gameState || null;
+                    document.getElementById('input-player-name').value = myNickName;
+                    document.getElementById('input-waiting-name').value = myNickName;
+                    updateLobbyRuleUI();
+                    if (gameState) {
+                        switchView('game');
+                        renderGame();
+                    } else {
+                        switchView('waiting');
+                        renderWaiting();
+                    }
+                    if (isHost) initHostPeer(saved.roomId);
+                    else initGuestPeer(saved.roomId);
+                    return;
+                }
+
                 switchView('lobby');
             }
 
