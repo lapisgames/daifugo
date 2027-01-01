@@ -2384,6 +2384,8 @@
             const HEALTH_CHECK_INTERVAL_MS = 2500;
             const SILENT_RETRY_INTERVAL_MS = 1500;
             const RECONNECT_TIMEOUT_MS = 4000;
+            const ZOMBIE_THRESHOLD_MS = 3500;
+            const RESUME_HEALTH_TIMEOUT_MS = 1800;
             const PEER_RETRY_MAX = 15;
             const PEER_RETRY_DELAY_MS = 350;
 
@@ -2430,6 +2432,7 @@
             let silentRetryTimer = null;
             let peerRetryTimer = null;
             let reconnectTimeoutTimer = null;
+            let resumeHealthTimer = null;
             let aiTimer = null;
             let lastPongAt = 0;
             let pendingSyncAck = false;
@@ -2437,6 +2440,10 @@
             let isReconnecting = false;
             let currentView = 'lobby';
             const TAB_INSTANCE_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+            // 入室通知重複防止フラグ
+            let oppJoinedNotified = false;
+            let wasOppConnected = false;
 
             let playMode = 'online'; // 'online' | 'ai'
             let isHost = false;
@@ -2521,7 +2528,6 @@
                     playTone(680, 'sine', now, 0.07, 0.09);
                     playTone(900, 'sine', now + 0.05, 0.1, 0.09);
                 } else if (kind === 'win') {
-                    // 和音・余韻のある豪華な勝利ファンファーレ
                     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
                         playTone(f, 'triangle', now + i * 0.09, 0.28, 0.13);
                     });
@@ -2632,7 +2638,7 @@
                         waitText.textContent = '相手入室済み（お互い準備完了で開始）';
                     } else if (state === 'error') {
                         waitText.textContent = text;
-                    } else if (text === '接続中...') {
+                    } else if (text === '接続中...' || text === '再接続中...') {
                         waitText.textContent = 'ホストへ自動接続しています...';
                     } else {
                         waitText.textContent = '対戦相手の入室を待っています';
@@ -2652,7 +2658,6 @@
                 b._timer = setTimeout(() => b.classList.add('hidden'), 2400);
             }
 
-            // 次戦の順番UI更新（結果モーダルと待機ルームの両方を同期）
             function updateNextOrderUI() {
                 document.querySelectorAll('.next-order-btn').forEach(btn => {
                     btn.classList.toggle('active', btn.getAttribute('data-next-order') === nextOrderMode);
@@ -2709,6 +2714,11 @@
             function getCardStrength(rank, isRev) {
                 if (rank === 16) return 100;
                 return isRev ? (18 - rank) : rank;
+            }
+
+            function isFoulCard(card, isRev) {
+                if (!card) return false;
+                return Boolean(card.isJoker || card.rank === 8 || (!isRev && card.rank === 15) || (isRev && card.rank === 3));
             }
 
             function sortHand(hand, isRev) {
@@ -2801,13 +2811,7 @@
 
             function isFoulWin(cards, isRev, isRevTrigger = false) {
                 if (isRevTrigger) return true;
-                return cards.some(c => {
-                    if (c.isJoker) return true;
-                    if (c.rank === 8) return true;
-                    if (!isRev && c.rank === 15) return true;
-                    if (isRev && c.rank === 3) return true;
-                    return false;
-                });
+                return cards.some(c => isFoulCard(c, isRev));
             }
 
             function isValidPlay(cards, state, handLength) {
@@ -2853,7 +2857,6 @@
                 const moves = [];
                 const len = hand.length;
 
-                // 1. 単体出し（1枚）
                 if (!state.field || state.field.count === 1) {
                     for (const c of hand) {
                         if (isValidPlay([c], state, len).ok) moves.push([c]);
@@ -2869,7 +2872,6 @@
 
                 const needCount = state.field ? state.field.count : null;
 
-                // 2. 同ランク複数枚出し（JKR補完込みの全組み合わせ）
                 if (!state.field || state.field.type === 'set') {
                     for (const r in byRank) {
                         const group = byRank[r];
@@ -2896,7 +2898,6 @@
                         }
                     }
 
-                    // 3. ジョーカーのみの複数枚出し（2枚以上）
                     if (jokers.length >= 2) {
                         const minJ = needCount || 2;
                         const limitJ = needCount || jokers.length;
@@ -2911,7 +2912,6 @@
                     }
                 }
 
-                // 4. 階段（rules.stair が ON のとき、連番またはJKR補完の全組み合わせ）
                 if (state.rules.stair && (!state.field || state.field.type === 'stair')) {
                     for (const suit of SUITS) {
                         const sc = hand.filter(c => !c.isJoker && c.suit === suit).sort((a, b) => a.rank - b.rank);
@@ -2947,42 +2947,124 @@
             }
 
             // =========================================================
-            // 3.5 AI手番評価ロジック（毎手の最善手比較・理由コメント生成）
+            // 3.5 AI手番評価ロジック（反則上がり回避・革命・8切り適正評価）
             // =========================================================
-            function scoreCandidateMove(cards, state, handLen) {
+            function evalRevolutionDelta(remainHand, currentIsRev) {
+                if (!remainHand || remainHand.length === 0) return 0;
+                const nextIsRev = !currentIsRev;
+                let curSum = 0;
+                let nextSum = 0;
+                let weakToStrongCount = 0;
+                let strongToWeakCount = 0;
+
+                for (const c of remainHand) {
+                    if (c.isJoker) continue;
+                    const curV = evalCardValue(c, currentIsRev);
+                    const nextV = evalCardValue(c, nextIsRev);
+                    curSum += curV;
+                    nextSum += nextV;
+                    if (!currentIsRev) {
+                        if (c.rank <= 7) weakToStrongCount++;
+                        if (c.rank >= 12) strongToWeakCount++;
+                    } else {
+                        if (c.rank >= 12) weakToStrongCount++;
+                        if (c.rank <= 6) strongToWeakCount++;
+                    }
+                }
+
+                const avgDiff = (nextSum - curSum) / Math.max(1, remainHand.length);
+                let delta = avgDiff * 24 + (weakToStrongCount - strongToWeakCount) * 8;
+                if (delta > 65) delta = 65;
+                if (delta < -45) delta = -45;
+                return delta;
+            }
+
+            function scoreCandidateMove(cards, state, handLen, handRef = null) {
+                const fullHand = handRef || (state.hands && typeof state.turn === 'number' ? state.hands[state.turn] : []);
                 if (!cards || cards.length === 0) {
                     // パス評価
-                    return state.field ? -5 : -100;
+                    return state.field ? -6 : -100;
                 }
                 const play = analyzePlay(cards, state.rules, state.isRev);
                 if (!play) return -999;
 
-                // 上がりは最優先
-                if (cards.length === handLen) return 1000;
+                // 今回の手で上がれる（非反則）場合は最優先
+                if (cards.length === handLen && !isFoulWin(cards, state.isRev, play.isRevTrigger)) {
+                    return 1000;
+                }
+
+                const playedIds = new Set(cards.map(c => c.id));
+                const remainHand = fullHand.filter(c => !playedIds.has(c.id));
+                const nextIsRev = play.isRevTrigger ? !state.isRev : state.isRev;
 
                 let score = 0;
                 // 枚数が多いほど手札を効率的に減らせる
                 score += cards.length * 22;
 
-                // 革命判定（手札が弱め・中盤なら高評価）
-                if (play.isRevTrigger) score += 45;
+                // 残り手札の反則リスク判定（最重要）
+                const remainFoulCount = remainHand.filter(c => isFoulCard(c, nextIsRev)).length;
+                const remainSafeCount = remainHand.length - remainFoulCount;
+                const playedFoulCount = cards.filter(c => isFoulCard(c, state.isRev)).length;
+                const isFoulEscapeMove = (playedFoulCount > 0 && handLen <= 4 && remainSafeCount > 0);
 
-                // 8切りで流れを取れる
-                if (play.hasEight) score += 32;
+                if (remainHand.length === 1 && remainFoulCount === 1) {
+                    score -= 280; // 1枚残り反則のみ＝即詰み
+                } else if (remainHand.length === 2 && remainFoulCount === 2) {
+                    score -= 180; // 2枚残り反則のみ＝高確率で詰み
+                } else if (remainHand.length > 0 && remainSafeCount === 0) {
+                    score -= 140; // 全カードが反則上がりカード
+                }
 
-                // 弱いカードを消費するほど高評価、2やJKRの浪費は減点
+                // 反則上がり回避のため、終盤（残り2〜4枚）で禁止カードを先に消費する手は大幅加点
+                if (isFoulEscapeMove) {
+                    score += 65 + Math.min(30, playedFoulCount * 15);
+                }
+
+                // 革命評価（残り手札に有利かどうか）
+                if (play.isRevTrigger) {
+                    score += evalRevolutionDelta(remainHand, state.isRev);
+                }
+
+                // 8切り評価（場が流れて再び自分のターンになる価値）
+                if (play.hasEight) {
+                    if (remainHand.length > 0 && remainSafeCount === 0) {
+                        score -= 200;
+                    } else {
+                        const emptyState = { ...state, field: null, boundSuits: [], isRev: nextIsRev };
+                        const nextLegal = findLegalMoves(remainHand, emptyState);
+                        const canWinAfterEight = nextLegal.some(m => m.length === remainHand.length);
+                        const hasMultiAfterEight = nextLegal.some(m => m.length >= 2);
+                        const hasRevAfterEight = nextLegal.some(m => m.length >= 4);
+
+                        if (canWinAfterEight) {
+                            score += 60;
+                        } else if (hasRevAfterEight || hasMultiAfterEight) {
+                            score += 48;
+                        } else if (handLen > 12 && (!state.field || state.field.strength <= 9)) {
+                            // 序盤に弱い場や空場で無駄切りしない
+                            score += 10;
+                        } else {
+                            score += 40;
+                        }
+                    }
+                }
+
+                // 弱いカードを消費するほど高評価
                 const avgStr = cards.reduce((s, c) => s + getCardStrength(c.rank, state.isRev), 0) / cards.length;
                 score -= avgStr * 1.4;
 
-                const usesJoker = cards.some(c => c.isJoker);
-                const usesTwo = cards.some(c => !c.isJoker && c.rank === 15 && !state.isRev);
-                if (usesJoker && handLen > 4) score -= 24;
-                if (usesTwo && handLen > 5) score -= 10;
+                // 反則回避の手でない場合のみ、JKR / 2 の早切りを減点
+                if (!isFoulEscapeMove) {
+                    const usesJoker = cards.some(c => c.isJoker);
+                    const usesTwo = cards.some(c => !c.isJoker && c.rank === 15 && !state.isRev);
+                    if (usesJoker && handLen > 4) score -= 24;
+                    if (usesTwo && handLen > 5) score -= 10;
+                }
 
-                // 縛りを避けられるボーナス
+                // 縛りを狙えるボーナス
                 if (state.field) {
                     const nextBind = computeNewBind(state.field, play, state.rules);
-                    if (nextBind.length > 0) score += 4;
+                    if (nextBind.length > 0) score += 6;
                 }
 
                 return score;
@@ -2994,39 +3076,54 @@
                 const handLen = hand.length;
 
                 let bestMove = null;
-                let bestScore = state.field ? scoreCandidateMove([], state, handLen) : -999;
+                let bestScore = state.field ? scoreCandidateMove([], state, handLen, hand) : -999;
 
                 for (const m of legalMoves) {
-                    const sc = scoreCandidateMove(m, state, handLen);
+                    const sc = scoreCandidateMove(m, state, handLen, hand);
                     if (sc > bestScore) {
                         bestScore = sc;
                         bestMove = m;
                     }
                 }
 
-                const actualScore = scoreCandidateMove(actualCards, state, handLen);
+                const actualScore = scoreCandidateMove(actualCards, state, handLen, hand);
                 const diff = bestScore - actualScore;
 
                 let label = '最善手';
                 let cls = 'eval-best';
-                if (diff <= 3) { label = '最善手'; cls = 'eval-best'; }
-                else if (diff <= 14) { label = '好手'; cls = 'eval-good'; }
-                else if (diff <= 28) { label = '普通'; cls = 'eval-normal'; }
-                else if (diff <= 45) { label = '疑問手'; cls = 'eval-doubt'; }
+                if (diff <= 5) { label = '最善手'; cls = 'eval-best'; }
+                else if (diff <= 18) { label = '好手'; cls = 'eval-good'; }
+                else if (diff <= 34) { label = '普通'; cls = 'eval-normal'; }
+                else if (diff <= 55) { label = '疑問手'; cls = 'eval-doubt'; }
                 else { label = '悪手'; cls = 'eval-blunder'; }
 
                 // 解説コメント生成
                 let reason = '';
                 const bestPlay = bestMove ? analyzePlay(bestMove, state.rules, state.isRev) : null;
                 const actualPlay = (actualCards && actualCards.length > 0) ? analyzePlay(actualCards, state.rules, state.isRev) : null;
+                const actualPlayedFoul = actualCards && actualCards.some(c => isFoulCard(c, state.isRev));
+                const actualIds = new Set((actualCards || []).map(c => c.id));
+                const actualRemain = hand.filter(c => !actualIds.has(c.id));
+                const actualRemainSafe = actualRemain.filter(c => !isFoulCard(c, actualPlay && actualPlay.isRevTrigger ? !state.isRev : state.isRev)).length;
 
                 if (label === '最善手' || label === '好手') {
-                    if (actualPlay && actualPlay.isRevTrigger) reason = '革命を発動し、試合の流れを大きく変える好判断でした！';
-                    else if (actualPlay && actualPlay.hasEight) reason = '8切りで場を有利に流し、自分のターンを継続できました。';
-                    else if (!actualCards || actualCards.length === 0) reason = '無理に強いカードを切らず、パスで温存する賢い選択です。';
-                    else reason = '手札効率と強さのバランスが良く、理想的な一打でした。';
+                    if (actualPlayedFoul && handLen <= 4 && actualRemainSafe > 0) {
+                        reason = '反則上がりを避けるため、先に禁止カード（JKR/8/2/3）を消化した好判断です。';
+                    } else if (actualPlay && actualPlay.isRevTrigger) {
+                        reason = '残り手札に有利なタイミングで革命を発動した好判断でした！';
+                    } else if (actualPlay && actualPlay.hasEight) {
+                        reason = '8切りで場を有利に流し、自分のターンから展開できた好判断です。';
+                    } else if (!actualCards || actualCards.length === 0) {
+                        reason = '無理に強いカードを切らず、パスで温存する賢い選択です。';
+                    } else {
+                        reason = '手札効率と強さのバランスが良く、理想的な一打でした。';
+                    }
                 } else {
-                    if (bestPlay && bestPlay.isRevTrigger) {
+                    if (actualRemain.length > 0 && actualRemainSafe === 0) {
+                        reason = '残り手札が反則上がりカードのみになり詰みやすい危険な手でした。';
+                    } else if (actualPlay && actualPlay.isRevTrigger && evalRevolutionDelta(actualRemain, state.isRev) < 0) {
+                        reason = '自分の残り手札を弱体化させる革命でした。温存して戦うのが有利です。';
+                    } else if (bestPlay && bestPlay.isRevTrigger) {
                         reason = '革命を起こせるチャンスでした。4枚出しで形勢逆転を狙えた局面です。';
                     } else if (bestPlay && bestPlay.hasEight) {
                         reason = '8切りで場が流せていれば、もう一度自分のターンから有利に展開できました。';
@@ -3070,8 +3167,8 @@
                     isRev: false,
                     boundSuits: [],
                     field: null,
-                    history: [], // { owner, cards, dividerLabel, dividerType }
-                    lastEval: null, // { turnNo, label, cls }
+                    history: [],
+                    lastEval: null,
                     winner: null,
                     winReason: ''
                 };
@@ -3109,12 +3206,11 @@
                 if (!isRev) {
                     if (card.rank === 15) return 4.5;
                     if (card.rank <= 7) return 0.5 + (card.rank - 3) * 0.25;
-                    // 9〜14 (A)
                     return 1.8 + ((card.rank - 9) / 5) * 1.7;
                 } else {
                     if (card.rank === 15) return 0.5;
                     if (card.rank === 3) return 4.5;
-                    const inv = 18 - card.rank; // 4〜14
+                    const inv = 18 - card.rank;
                     return 0.8 + ((inv - 4) / 10) * 2.9;
                 }
             }
@@ -3137,17 +3233,21 @@
 
             function calcFoulPenalty(hand, isRev) {
                 if (hand.length === 0 || hand.length > 3) return 0;
-                const foulCount = hand.filter(c =>
-                    c.isJoker || c.rank === 8 || (!isRev && c.rank === 15) || (isRev && c.rank === 3)
-                ).length;
+                const foulCount = hand.filter(c => isFoulCard(c, isRev)).length;
                 if (foulCount === 0) return 0;
-                if (hand.length === 1) return -22;
+                const safeCount = hand.length - foulCount;
+
+                // 残り1〜2枚で反則カードしかない場合は詰みとして大きく減点
+                if (hand.length === 1 && foulCount === 1) return -28;
+                if (hand.length === 2 && safeCount === 0) return -22;
+                if (safeCount === 0) return -18;
+
+                // 安全カードが残っている場合でも反則カードの比率に応じて軽微なリスク減点
                 const foulRatio = foulCount / hand.length;
-                return -foulRatio * 14;
+                return -foulRatio * 10;
             }
 
             function calcEvalPct(state) {
-                // 即上がり判定
                 const curTurn = state.turn;
                 const curHand = state.hands[curTurn];
                 if (curHand && curHand.length > 0 && state.winner === null) {
@@ -3160,28 +3260,22 @@
                 const myH = state.hands[mySeat];
                 const oppH = state.hands[1 - mySeat];
 
-                // 残り枚数を最優先にしたベーススコア
                 let score = 50 + (oppH.length - myH.length) * 4.5;
 
-                // 勝率専用のカード評価値（合計値ベース）
                 const mySum = myH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
                 const oppSum = oppH.reduce((s, c) => s + evalCardValue(c, state.isRev), 0);
                 score += (mySum - oppSum) * 1.15;
 
-                // 終盤の反則上がりペナルティ
                 score += calcFoulPenalty(myH, state.isRev);
                 score -= calcFoulPenalty(oppH, state.isRev);
 
-                // 手札のまとまり加点
                 score += calcHandClusterBonus(myH) - calcHandClusterBonus(oppH);
 
-                // 手番ボーナス
                 score += (state.turn === mySeat ? 3.5 : -3.5);
 
                 return Math.round(Math.max(5, Math.min(95, score)));
             }
 
-            // 現在の選択と場から、ガイドON時に光らせるカードIDの集合を計算
             function computeGuidePlayableIds(myHand, state) {
                 const playableIds = new Set();
                 if (!state || state.turn !== mySeat || state.winner !== null) return playableIds;
@@ -3190,7 +3284,6 @@
                 const selIds = [...selectedCardIds];
 
                 if (selIds.length > 0) {
-                    // 選択中のカードをすべて含む合法手があれば、その構成カードのみを光らせる
                     const matchingMoves = legalMoves.filter(m =>
                         selIds.every(id => m.some(c => c.id === id))
                     );
@@ -3203,7 +3296,6 @@
                     return playableIds;
                 }
 
-                // 未選択時は合法手に含まれる全カードを光らせる
                 for (const m of legalMoves) {
                     for (const c of m) playableIds.add(c.id);
                 }
@@ -3215,7 +3307,6 @@
                 const oppSeat = 1 - mySeat;
                 const isMyTurn = gameState.turn === mySeat && gameState.winner === null;
 
-                // プレイヤーバー
                 document.getElementById('top-player-name').textContent = gameState.names[oppSeat];
                 document.getElementById('top-remain').textContent = `残り ${gameState.hands[oppSeat].length}枚`;
                 const topStatus = document.getElementById('top-player-status');
@@ -3229,7 +3320,6 @@
                 botStatus.classList.toggle('my-turn', isMyTurn);
                 document.getElementById('bottom-player-bar').classList.toggle('active-turn', isMyTurn);
 
-                // ルールステータスバー
                 const revEl = document.getElementById('rs-rev');
                 revEl.textContent = gameState.isRev ? '革命中' : '通常';
                 revEl.className = 'rs-pill' + (gameState.isRev ? ' active-rev' : '');
@@ -3260,7 +3350,6 @@
                     strEl.classList.remove('rev');
                 }
 
-                // 形勢評価バー（中央は直前の手番のAI評価）
                 const mePct = calcEvalPct(gameState);
                 document.getElementById('eval-me-pct').textContent = `${mePct}%`;
                 document.getElementById('eval-opp-pct').textContent = `${100 - mePct}%`;
@@ -3275,7 +3364,6 @@
                     evalPill.className = 'eval-pill';
                 }
 
-                // 履歴エリア（ミニトランプイラスト付き・区切りバッジ対応）
                 const histEl = document.getElementById('history-scroll');
                 if (gameState.history.length === 0) {
                     histEl.innerHTML = '<div class="hist-empty">まだ履歴はありません</div>';
@@ -3291,7 +3379,6 @@
                     histEl.scrollLeft = histEl.scrollWidth;
                 }
 
-                // 場エリア
                 const turnBadge = document.getElementById('field-turn-badge');
                 turnBadge.textContent = isMyTurn ? 'あなたのターン！' : '相手のターン...';
                 turnBadge.className = 'field-turn-badge' + (isMyTurn ? '' : ' opp-turn');
@@ -3305,7 +3392,6 @@
                     </div>`;
                 }
 
-                // 手札 & 毎ターンガイド発光判定
                 const myHand = gameState.hands[mySeat];
                 sortHand(myHand, gameState.isRev);
                 document.getElementById('hand-count-label').textContent = `あなたの手札: ${myHand.length}枚`;
@@ -3350,7 +3436,6 @@
                     handGrid.appendChild(btn);
                 }
 
-                // アクションボタン
                 const selCards = myHand.filter(c => selectedCardIds.has(c.id));
                 const playBtn = document.getElementById('btn-play-cards');
                 playBtn.textContent = `出す (${selCards.length}枚)`;
@@ -3360,7 +3445,6 @@
                 document.getElementById('btn-clear-sel').disabled = selCards.length === 0;
             }
 
-            // 手を実行（履歴は「前の場のカードが入れ替わる/流れるタイミング」で移動）
             function executePlay(seat, cardIds, fromRemote = false) {
                 if (!gameState || gameState.winner !== null) return;
                 if (gameState.turn !== seat) return;
@@ -3373,7 +3457,6 @@
                     return;
                 }
 
-                // AI評価＆対局ログ記録（状態更新前）
                 const evalRes = evaluateMove(cards, seat, gameState);
                 const turnNo = matchLog.length + 1;
                 const snapshot = {
@@ -3394,16 +3477,13 @@
                 const play = check.play;
                 const prevField = gameState.field;
 
-                // 前の場のカードを履歴欄へ移動（場が入れ替わるタイミング）
                 if (prevField && prevField.cards && prevField.cards.length > 0) {
                     gameState.history.push({ owner: prevField.owner, cards: prevField.cards });
                 }
 
-                // 手札から除去
                 gameState.hands[seat] = hand.filter(c => !cardIds.includes(c.id));
                 if (seat === mySeat) selectedCardIds.clear();
 
-                // 革命判定
                 if (play.isRevTrigger) {
                     gameState.isRev = !gameState.isRev;
                     gameState.history.push({ dividerLabel: '革命', dividerType: 'rev' });
@@ -3413,7 +3493,6 @@
                     playSfx('card');
                 }
 
-                // 上がり判定
                 if (gameState.hands[seat].length === 0) {
                     gameState.field = { ...play, cards, owner: seat };
                     finishMatch(seat, '手札を出し切りました！');
@@ -3421,7 +3500,6 @@
                     return;
                 }
 
-                // 8切り判定（出した8も流れて即履歴へ）
                 if (play.hasEight) {
                     gameState.history.push({ owner: seat, cards: cards });
                     gameState.history.push({ dividerLabel: '8切り', dividerType: 'eight' });
@@ -3455,7 +3533,6 @@
                 if (!gameState || gameState.winner !== null) return;
                 if (gameState.turn !== seat || !gameState.field) return;
 
-                // AI評価＆対局ログ記録
                 const evalRes = evaluateMove([], seat, gameState);
                 const turnNo = matchLog.length + 1;
                 matchLog.push({
@@ -3475,7 +3552,6 @@
                 playSfx('pass');
                 if (seat === mySeat) selectedCardIds.clear();
 
-                // パス流し：場のカードを履歴欄へ移動＋区切りバッジ
                 if (gameState.field && gameState.field.cards && gameState.field.cards.length > 0) {
                     gameState.history.push({ owner: gameState.field.owner, cards: gameState.field.cards });
                 }
@@ -3518,22 +3594,23 @@
                         return;
                     }
 
-                    // 上がり手があれば最優先で選択
-                    const winMove = moves.find(m => m.length === aiHand.length);
-                    if (winMove) {
-                        executePlay(1, winMove.map(c => c.id), false);
-                        return;
+                    // 評価スコア最大の手（パスを含む）を統一ロジックで選択
+                    let bestMove = null;
+                    let bestScore = gameState.field ? scoreCandidateMove([], gameState, aiHand.length, aiHand) : -9999;
+
+                    for (const m of moves) {
+                        const sc = scoreCandidateMove(m, gameState, aiHand.length, aiHand);
+                        if (sc > bestScore) {
+                            bestScore = sc;
+                            bestMove = m;
+                        }
                     }
 
-                    moves.sort((a, b) => {
-                        if (b.length !== a.length && !gameState.field) return b.length - a.length;
-                        const sa = Math.min(...a.map(c => getCardStrength(c.rank, gameState.isRev)));
-                        const sb = Math.min(...b.map(c => getCardStrength(c.rank, gameState.isRev)));
-                        return sa - sb;
-                    });
-
-                    const chosen = moves[0];
-                    executePlay(1, chosen.map(c => c.id), false);
+                    if (!bestMove) {
+                        executePass(1, false);
+                    } else {
+                        executePlay(1, bestMove.map(c => c.id), false);
+                    }
                 }, 700);
             }
 
@@ -3634,7 +3711,6 @@
                 reviewIndex = Math.max(0, Math.min(matchLog.length - 1, reviewIndex));
                 const entry = matchLog[reviewIndex];
 
-                // SVG折れ線グラフ描画
                 const svg = document.getElementById('review-svg');
                 const w = 360, h = 110, padX = 14, padY = 14;
                 const innerW = w - padX * 2;
@@ -3642,7 +3718,6 @@
                 const count = matchLog.length;
 
                 let svgParts = [];
-                // 50%基準線
                 svgParts.push(`<line x1="${padX}" y1="${h / 2}" x2="${w - padX}" y2="${h / 2}" stroke="#475569" stroke-dasharray="4 3" stroke-width="1"/>`);
 
                 const pts = matchLog.map((m, idx) => {
@@ -3670,12 +3745,10 @@
                     });
                 });
 
-                // ナビゲーション
                 document.getElementById('review-step-label').textContent = `${entry.turnNo} / ${matchLog.length}`;
                 document.getElementById('btn-review-prev').disabled = reviewIndex === 0;
                 document.getElementById('btn-review-next').disabled = reviewIndex === matchLog.length - 1;
 
-                // 詳細
                 document.getElementById('rev-actor-label').textContent = `${entry.turnNo}手目：${entry.actorName}`;
                 const badge = document.getElementById('rev-eval-badge');
                 badge.textContent = entry.eval.label;
@@ -3704,7 +3777,6 @@
 
                 document.getElementById('rev-hand-cards').innerHTML = entry.hand.map(c => renderMiniCardHtml(c)).join('');
 
-                // 悪手・疑問手ピックアップ
                 const blunders = matchLog
                     .map((m, idx) => ({ m, idx }))
                     .filter(x => x.m.eval.cls === 'eval-blunder' || x.m.eval.cls === 'eval-doubt');
@@ -3731,7 +3803,7 @@
             }
 
             // =========================================================
-            // 5. PeerJS / WebRTC 通信 & 待機ルーム（4モク並べ実証済み高信頼基盤）
+            // 5. PeerJS / WebRTC 通信 & 待機ルーム
             // =========================================================
             function saveSession() {
                 if (playMode !== 'online' || !currentRoomId || intentionalLeave) return;
@@ -3832,16 +3904,22 @@
                 peerRetryTimer = null;
                 clearTimeout(reconnectTimeoutTimer);
                 reconnectTimeoutTimer = null;
+                clearTimeout(resumeHealthTimer);
+                resumeHealthTimer = null;
                 clearTimeout(aiTimer);
                 aiTimer = null;
                 isReconnecting = false;
                 if (conn) {
-                    try { conn.close(); } catch (e) {}
+                    const oldConn = conn;
                     conn = null;
+                    try { if (typeof oldConn.removeAllListeners === 'function') oldConn.removeAllListeners(); } catch (e) {}
+                    try { oldConn.close(); } catch (e) {}
                 }
                 if (peer) {
-                    try { peer.destroy(); } catch (e) {}
+                    const oldPeer = peer;
                     peer = null;
+                    try { if (typeof oldPeer.removeAllListeners === 'function') oldPeer.removeAllListeners(); } catch (e) {}
+                    try { oldPeer.destroy(); } catch (e) {}
                 }
             }
 
@@ -3873,8 +3951,8 @@
                             }
                             tryAutoStartMatch();
                         } else {
+                            // ゲスト側の定期同期は READY のみ送信（HELLO_GUEST は初回 open 時のみ）
                             if (currentView === 'waiting' && myReady && !gameState) {
-                                sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                                 sendPacket({ type: 'READY', ready: myReady });
                             }
                         }
@@ -3902,6 +3980,8 @@
                 if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
                 if (isReconnecting) return;
                 isReconnecting = true;
+                clearTimeout(resumeHealthTimer);
+                resumeHealthTimer = null;
                 setBadge('waiting', '再接続中...');
                 clearTimeout(reconnectTimeoutTimer);
                 reconnectTimeoutTimer = setTimeout(() => {
@@ -3928,7 +4008,7 @@
                 silentRetryTimer = setTimeout(() => {
                     silentRetryTimer = null;
                     if (intentionalLeave || playMode !== 'online' || isHost) return;
-                    if (conn && conn.open) {
+                    if (conn && conn.open && (Date.now() - lastPongAt <= ZOMBIE_THRESHOLD_MS)) {
                         isReconnecting = false;
                         return;
                     }
@@ -3939,30 +4019,50 @@
             function handlePageResume() {
                 if (document.hidden) return;
                 if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
-                if (!conn || !conn.open) {
+
+                const isZombie = conn && conn.open && (Date.now() - lastPongAt > ZOMBIE_THRESHOLD_MS);
+                if (!conn || !conn.open || isZombie) {
+                    if (isZombie && conn) {
+                        const oldConn = conn;
+                        conn = null;
+                        try { if (typeof oldConn.removeAllListeners === 'function') oldConn.removeAllListeners(); } catch (e) {}
+                        try { oldConn.close(); } catch (e) {}
+                        wasOppConnected = false;
+                    }
                     triggerAutoReconnect();
+                    return;
+                }
+
+                // 復帰時即時ヘルスチェック（1.8秒以内に PONG が返らなければ再接続）
+                const pingSentAt = Date.now();
+                sendPacket({ type: 'PING', ts: pingSentAt });
+                clearTimeout(resumeHealthTimer);
+                resumeHealthTimer = setTimeout(() => {
+                    resumeHealthTimer = null;
+                    if (playMode !== 'online' || intentionalLeave || !currentRoomId) return;
+                    if (lastPongAt < pingSentAt) {
+                        triggerAutoReconnect();
+                    }
+                }, RESUME_HEALTH_TIMEOUT_MS);
+
+                if (!isHost) {
+                    if (currentView === 'waiting' && myReady && !gameState) {
+                        sendPacket({ type: 'READY', ready: myReady });
+                    }
                 } else {
-                    sendPacket({ type: 'PING', ts: Date.now() });
-                    if (!isHost) {
-                        if (currentView === 'waiting' && myReady && !gameState) {
-                            sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
-                            sendPacket({ type: 'READY', ready: myReady });
-                        }
-                    } else {
-                        sendPacket({
-                            type: 'SYNC_HANDSHAKE',
-                            name: myNickName,
-                            rules: lobbyRules,
-                            ready: myReady,
-                            oppReady: oppReady,
-                            gameState: gameState || null
-                        });
-                        if (pendingMatchAck && gameState) {
-                            sendPacket({ type: 'START_MATCH', state: gameState });
-                        }
-                        if (currentView === 'waiting') {
-                            tryAutoStartMatch();
-                        }
+                    sendPacket({
+                        type: 'SYNC_HANDSHAKE',
+                        name: myNickName,
+                        rules: lobbyRules,
+                        ready: myReady,
+                        oppReady: oppReady,
+                        gameState: gameState || null
+                    });
+                    if (pendingMatchAck && gameState) {
+                        sendPacket({ type: 'START_MATCH', state: gameState });
+                    }
+                    if (currentView === 'waiting') {
+                        tryAutoStartMatch();
                     }
                 }
             }
@@ -4011,11 +4111,11 @@
                 peer.on('connection', (incoming) => {
                     if (conn) {
                         const isSamePeer = conn.peer === incoming.peer;
-                        const isZombie = !conn.open || (Date.now() - lastPongAt > RECONNECT_TIMEOUT_MS + HEARTBEAT_INTERVAL_MS);
+                        const isZombie = !conn.open || (Date.now() - lastPongAt > ZOMBIE_THRESHOLD_MS);
                         if (isSamePeer || isZombie) {
-                            // 古い接続・ゾンビ接続を即座に破棄して差し替える（stale connection takeover）
                             const oldConn = conn;
                             conn = null;
+                            try { if (typeof oldConn.removeAllListeners === 'function') oldConn.removeAllListeners(); } catch (e) {}
                             try { oldConn.close(); } catch (e) {}
                         } else {
                             try {
@@ -4098,9 +4198,13 @@
                     isReconnecting = false;
                     clearTimeout(reconnectTimeoutTimer);
                     reconnectTimeoutTimer = null;
+                    clearTimeout(resumeHealthTimer);
+                    resumeHealthTimer = null;
                     lastPongAt = Date.now();
+                    wasOppConnected = true;
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
                     if (!isHost) {
+                        // 初回 open 時のみ HELLO_GUEST を送信
                         sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                     } else {
                         pendingSyncAck = true;
@@ -4129,8 +4233,12 @@
                     isReconnecting = false;
                     clearTimeout(reconnectTimeoutTimer);
                     reconnectTimeoutTimer = null;
+                    clearTimeout(resumeHealthTimer);
+                    resumeHealthTimer = null;
                     pendingSyncAck = false;
                     oppReady = false;
+                    wasOppConnected = false;
+                    oppJoinedNotified = false;
                     setBadge('waiting', '切断・再接続待ち');
                     showToast('相手との接続が切れました。再接続を待機しています', 'warning');
                     if (!isHost) scheduleGuestReconnect();
@@ -4155,6 +4263,8 @@
                     return;
                 }
                 if (data.type === 'PONG') {
+                    clearTimeout(resumeHealthTimer);
+                    resumeHealthTimer = null;
                     if (isHost) {
                         if (currentView === 'waiting' && myReady && oppReady) {
                             tryAutoStartMatch();
@@ -4164,7 +4274,6 @@
                         }
                     } else {
                         if (currentView === 'waiting' && myReady && !gameState) {
-                            sendPacket({ type: 'HELLO_GUEST', name: myNickName, ready: myReady });
                             sendPacket({ type: 'READY', ready: myReady });
                         }
                     }
@@ -4194,13 +4303,22 @@
                 }
 
                 if (data.type === 'HELLO_GUEST' && isHost) {
-                    oppNameCache = sanitizeName(data.name);
+                    const nextName = sanitizeName(data.name);
+                    const isAlreadyJoined = oppJoinedNotified && wasOppConnected && (oppNameCache === nextName);
+                    oppNameCache = nextName;
+                    wasOppConnected = true;
                     if (typeof data.ready === 'boolean') {
                         oppReady = Boolean(data.ready);
                     }
                     setBadge('connected', gameState ? '対戦中' : '相手入室済み');
-                    showToast(`${oppNameCache} が入室しました！`, 'success');
-                    playSfx('chat');
+
+                    // 新規入室の最初の1回のみトースト＆SEを鳴らす
+                    if (!isAlreadyJoined && !oppJoinedNotified) {
+                        oppJoinedNotified = true;
+                        showToast(`${oppNameCache} が入室しました！`, 'success');
+                        playSfx('chat');
+                    }
+
                     pendingSyncAck = true;
                     sendPacket({
                         type: 'SYNC_HANDSHAKE',
@@ -4222,6 +4340,7 @@
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
                     if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
+                    wasOppConnected = true;
                     sendPacket({ type: 'SYNC_ACK', ready: myReady });
                     if (data.gameState) {
                         gameState = data.gameState;
@@ -4246,6 +4365,7 @@
                         lobbyRules = { stair: Boolean(data.rules.stair), katashibari: Boolean(data.rules.katashibari) };
                     }
                     if (typeof data.ready === 'boolean') oppReady = Boolean(data.ready);
+                    wasOppConnected = true;
                     setBadge('connected', '相手入室済み');
                     saveSession();
                     renderWaiting();
@@ -4273,7 +4393,6 @@
                 }
 
                 if (data.type === 'REMATCH_ENTER') {
-                    // 先に待機ルームへ入った方の設定を優先して反映
                     if (rematchOrderOwner === null) {
                         rematchOrderOwner = (typeof data.owner === 'number') ? data.owner : (1 - mySeat);
                         if (data.mode === 'me') nextOrderMode = 'opp';
@@ -4281,8 +4400,13 @@
                         else nextOrderMode = 'swap';
                         updateNextOrderUI();
                         saveSession();
-                        renderWaiting();
                     }
+                    if (conn && conn.open) {
+                        setBadge('connected', '相手入室済み');
+                    } else {
+                        triggerAutoReconnect();
+                    }
+                    renderWaiting();
                     return;
                 }
 
@@ -4468,6 +4592,8 @@
                 cleanupResultEffects();
                 pendingSyncAck = false;
                 pendingMatchAck = false;
+                oppJoinedNotified = false;
+                wasOppConnected = false;
                 gameState = null;
                 matchLog = [];
                 selectedCardIds.clear();
@@ -4511,7 +4637,6 @@
             }
 
             function bindEvents() {
-                // 音ON/OFF
                 document.getElementById('btn-toggle-sound').addEventListener('click', () => {
                     soundEnabled = !soundEnabled;
                     document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
@@ -4519,13 +4644,11 @@
                     if (soundEnabled) playSfx('chat');
                 });
 
-                // ルールトグル
                 document.getElementById('btn-stair-on').addEventListener('click', () => { lobbyRules.stair = true; updateLobbyRuleUI(); });
                 document.getElementById('btn-stair-off').addEventListener('click', () => { lobbyRules.stair = false; updateLobbyRuleUI(); });
                 document.getElementById('btn-katashibari-on').addEventListener('click', () => { lobbyRules.katashibari = true; updateLobbyRuleUI(); });
                 document.getElementById('btn-katashibari-off').addEventListener('click', () => { lobbyRules.katashibari = false; updateLobbyRuleUI(); });
 
-                // 先攻選択（ホーム）
                 document.querySelectorAll('.host-turn-btn').forEach(btn => {
                     btn.addEventListener('click', () => {
                         document.querySelectorAll('.host-turn-btn').forEach(b => b.classList.remove('active'));
@@ -4534,7 +4657,6 @@
                     });
                 });
 
-                // 次戦の順番選択（結果モーダル & 待機ルーム共通・リアルタイム連動）
                 document.querySelectorAll('.next-order-btn').forEach(btn => {
                     btn.addEventListener('click', () => {
                         nextOrderMode = btn.getAttribute('data-next-order');
@@ -4548,7 +4670,6 @@
                     });
                 });
 
-                // ルーム作成
                 document.getElementById('btn-create-room').addEventListener('click', () => {
                     getAudioCtx();
                     playMode = 'online';
@@ -4556,6 +4677,8 @@
                     mySeat = 0;
                     myReady = false;
                     oppReady = false;
+                    oppJoinedNotified = false;
+                    wasOppConnected = false;
                     rematchOrderOwner = null;
                     nextOrderMode = lobbyFirstMode === 'guest' ? 'opp' : 'me';
                     oppNameCache = '待機中...';
@@ -4567,7 +4690,6 @@
                     initHostPeer(roomId);
                 });
 
-                // ルーム参加
                 document.getElementById('btn-join-room').addEventListener('click', () => {
                     getAudioCtx();
                     const raw = document.getElementById('input-room-id').value.toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, '');
@@ -4577,6 +4699,8 @@
                     mySeat = 1;
                     myReady = false;
                     oppReady = false;
+                    oppJoinedNotified = false;
+                    wasOppConnected = false;
                     rematchOrderOwner = null;
                     nextOrderMode = 'swap';
                     oppNameCache = 'ホスト';
@@ -4587,10 +4711,8 @@
                     initGuestPeer(raw);
                 });
 
-                // AI対戦
                 document.getElementById('btn-ai-mode').addEventListener('click', () => startAiMatch(false));
 
-                // コピー・SNS招待
                 const copyLink = () => {
                     if (!currentRoomId) return;
                     const u = new URL(window.location.href);
@@ -4620,7 +4742,6 @@
                     document.getElementById('sns-invite-modal').classList.add('hidden');
                 });
 
-                // 待機ルーム名前編集
                 document.getElementById('btn-waiting-name-edit').addEventListener('click', () => {
                     const next = sanitizeName(document.getElementById('input-waiting-name').value);
                     myNickName = next;
@@ -4631,7 +4752,6 @@
                     showToast(`「${next}」に変更しました`, 'success');
                 });
 
-                // 準備完了トグル
                 document.getElementById('btn-toggle-ready').addEventListener('click', () => {
                     myReady = !myReady;
                     if (myReady) playSfx('chat');
@@ -4643,7 +4763,6 @@
                     }
                 });
 
-                // 試合中アクション
                 document.getElementById('btn-play-cards').addEventListener('click', () => {
                     if (!gameState || isActionLocked) return;
                     isActionLocked = true;
@@ -4662,7 +4781,6 @@
                     renderGame();
                 });
 
-                // クイックチャット（横スクロール・全15種）
                 document.querySelectorAll('.quick-msg-btn').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const now = Date.now();
@@ -4682,14 +4800,12 @@
                     });
                 });
 
-                // 下部サブ操作
                 document.getElementById('btn-toggle-guide').addEventListener('click', () => {
                     showGuide = !showGuide;
                     document.getElementById('btn-toggle-guide').textContent = showGuide ? '💡 ガイドON' : '💡 ガイドOFF';
                     if (gameState) renderGame();
                 });
 
-                // ヒントモーダル
                 document.getElementById('btn-open-hint').addEventListener('click', openHintModal);
                 document.getElementById('btn-close-hint').addEventListener('click', () => {
                     document.getElementById('hint-modal').classList.add('hidden');
@@ -4698,7 +4814,6 @@
                     if (e.target.id === 'hint-modal') document.getElementById('hint-modal').classList.add('hidden');
                 });
 
-                // 投了・退出
                 const openLeave = () => document.getElementById('leave-modal').classList.remove('hidden');
                 document.getElementById('btn-leave-room').addEventListener('click', openLeave);
                 document.getElementById('btn-waiting-leave').addEventListener('click', openLeave);
@@ -4716,7 +4831,6 @@
                     finishMatch(1 - mySeat, 'あなたが投了しました');
                 });
 
-                // 結果モーダル & 振り返りモーダル
                 document.getElementById('btn-open-review').addEventListener('click', () => {
                     if (matchLog.length === 0) {
                         showToast('振り返りログがありません', 'warning');
@@ -4749,7 +4863,6 @@
                     if (playMode === 'ai') {
                         startAiMatch(true);
                     } else {
-                        // 再戦時の確実な状態リセット
                         gameState = null;
                         matchLog = [];
                         selectedCardIds.clear();
@@ -4757,19 +4870,22 @@
                         pendingMatchAck = false;
                         myReady = false;
                         oppReady = false;
-                        // 先に待機ルームへ入った方の設定を優先
                         if (rematchOrderOwner === null) {
                             rematchOrderOwner = mySeat;
                         }
-                        sendPacket({ type: 'REMATCH_ENTER', mode: nextOrderMode, owner: rematchOrderOwner });
-                        saveSession();
                         switchView('waiting');
+                        if (conn && conn.open) {
+                            setBadge('connected', '相手入室済み');
+                            sendPacket({ type: 'REMATCH_ENTER', mode: nextOrderMode, owner: rematchOrderOwner });
+                        } else {
+                            triggerAutoReconnect();
+                        }
+                        saveSession();
                         renderWaiting();
                     }
                 });
                 document.getElementById('btn-result-home').addEventListener('click', () => leaveToLobby(false));
 
-                // ページ復帰・ネットワーク復帰時の自動再接続
                 document.addEventListener('visibilitychange', handlePageResume);
                 window.addEventListener('pageshow', handlePageResume);
                 window.addEventListener('focus', handlePageResume);
@@ -4777,7 +4893,6 @@
                 window.addEventListener('beforeunload', releaseHostLock);
             }
 
-            // 起動
             function bootstrap() {
                 bindEvents();
                 updateLobbyRuleUI();
@@ -4804,7 +4919,6 @@
                     }
                 }
 
-                // 保存セッションがあれば復元・自動再接続
                 const saved = loadSession();
                 if (saved && saved.roomId) {
                     playMode = 'online';
