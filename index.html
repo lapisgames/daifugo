@@ -1847,7 +1847,7 @@
 
             <div class="rule-summary-bar">
                 🃏 54枚から20枚ずつ配布（14枚除外）｜🔄 革命(4枚以上) / ✂️ 8切り(流し)<br>
-                🔒 しばり(同マーク組) / ⚠️ 反則上がり(JKR・2・8)
+                🔒 しばり(同マーク組) / ⚠️ 反則上がり(JKR・8・通常時2・革命時3・革命上がり)
             </div>
 
             <!-- 階段ルールトグル -->
@@ -2159,7 +2159,7 @@
             <div class="hint-section">
                 <div class="hint-section-title">6. 反則上がり禁止</div>
                 <div class="hint-text">
-                    最後のカードが <b>JKR / 2 / 8</b>（革命時は <b>3</b> も）で上がることはできません。本アプリでは誤操作防止のため反則上がりになる手は出せないようガイドしています。
+                    JKR / 8 で上がることはできません。通常時は <b>2</b>、革命時は <b>3</b> での上がりが禁止です（革命時は 2 で上がれます）。また、4枚以上の同時出しによる <b>革命上がり</b> も禁止です。
                 </div>
             </div>
 
@@ -2731,10 +2731,12 @@
                 return boundSuits.every(s => playSuits.includes(s));
             }
 
-            function isFoulWin(cards, isRev) {
+            function isFoulWin(cards, isRev, isRevTrigger = false) {
+                if (isRevTrigger) return true;
                 return cards.some(c => {
                     if (c.isJoker) return true;
-                    if (c.rank === 2 || c.rank === 8) return true;
+                    if (c.rank === 8) return true;
+                    if (!isRev && c.rank === 15) return true;
                     if (isRev && c.rank === 3) return true;
                     return false;
                 });
@@ -2759,8 +2761,8 @@
                     }
                 }
 
-                if (cards.length === handLength && isFoulWin(cards, state.isRev)) {
-                    return { ok: false, reason: '反則上がり(JKR・2・8・革命時3)は禁止です' };
+                if (cards.length === handLength && isFoulWin(cards, state.isRev, play.isRevTrigger)) {
+                    return { ok: false, reason: '反則上がり(JKR・8・通常時2・革命時3・革命上がり)は禁止です' };
                 }
 
                 return { ok: true, play };
@@ -3066,7 +3068,7 @@
             function calcFoulPenalty(hand, isRev) {
                 if (hand.length === 0 || hand.length > 3) return 0;
                 const foulCount = hand.filter(c =>
-                    c.isJoker || c.rank === 2 || c.rank === 8 || (isRev && c.rank === 3)
+                    c.isJoker || c.rank === 8 || (!isRev && c.rank === 15) || (isRev && c.rank === 3)
                 ).length;
                 if (foulCount === 0) return 0;
                 if (hand.length === 1) return -22;
